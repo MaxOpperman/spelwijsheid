@@ -34,8 +34,8 @@ importers:
         specifier: 10.0.1
         version: 10.0.1(eslint@10.16.0)
       '@fontsource/fira-mono':
-        specifier: 5.3.0
-        version: 5.3.0
+        specifier: 5.3.1
+        version: 5.3.1
       '@neoconfetti/svelte':
         specifier: 2.2.2
         version: 2.2.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))
@@ -678,8 +678,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource/fira-mono@5.3.0':
-    resolution: {integrity: sha512-FZzRwKhpoXQU1uhEGKUg5AHUUdfiaTXxGCdBBeGHUmcZaqEDEmndSVvpXHkSViH25f/UiWfhcWTib+6A8o4qeQ==}
+  '@fontsource/fira-mono@5.3.1':
+    resolution: {integrity: sha512-RQ+cZ3Os9Qh7TQGZJbB8DWik5KaBOdD06IwY6W3SDcdfKL0gT0akCZ7Ly81xrq4O0Hl3Y9HMUXx+h4DwEAABEg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2598,7 +2598,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource/fira-mono@5.3.0': {}
+  '@fontsource/fira-mono@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
