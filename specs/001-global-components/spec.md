@@ -2,7 +2,7 @@
 
 ## Status
 
-Complete.
+Partially complete. Validated: 2026-12-23. The earlier status was "Complete". See "Validation" for the open work.
 
 ## Context
 
@@ -71,3 +71,22 @@ As a developer, I can compose a new page from shared primitives without copying 
 - Keyboard and screen-reader checks cover the shared menu, selector, toggle, and modal primitives.
 - `pnpm check`, the focused component tests, and relevant e2e tests pass after migration.
 - No route-specific business logic is moved into a global component.
+
+## Validation
+
+Validated on 2026-12-23 against commit `64d442c`. The validation used the source code, `pnpm check`, `pnpm check:style`, the unit suite (195 tests passed), and four e2e runs.
+
+| Acceptance criterion                                         | Result  | Evidence                                                                                                                                   |
+| ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Each primitive has one contract and one owner                | Met     | All primitives are in `src/lib/components/` and have typed props.                                                                          |
+| The three statistics panels use the shared layout            | Met     | Queens, Wordle, and Impossible Wordle use `StatsPanel`.                                                                                    |
+| Header, language, theme, modal, and menu keep their behavior | Partial | E2e tests cover all controls except the modal. The games menu test failed in one of four runs. The probable cause is test timing.          |
+| Keyboard and screen-reader checks cover the primitives       | Not met | One e2e test covers `Escape` in the language menu. No test covers the modal, the arrow keys, or focus return.                              |
+| Type check, component tests, and e2e tests pass              | Partial | The type check passes. No component test exists.                                                                                           |
+| Global components contain no route logic                     | Not met | `GameState.svelte`, `GameView.svelte`, and `WelcomeScreen.svelte` contain Spelwijze logic. See FR-009 in `008-server-structure-and-tests`. |
+
+### Open Work
+
+- [ ] **FR-005**: Use `Button` and `EmptyState` in the application, or remove them. Neither component has a consumer.
+- [ ] **FR-006**: Remove the hard-coded English default label `Progress` from `ProgressBar.svelte`.
+- [ ] **FR-009**: Add keyboard and focus tests for the menu, selector, toggle, and modal.

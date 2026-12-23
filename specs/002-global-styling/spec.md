@@ -2,7 +2,7 @@
 
 ## Status
 
-Complete.
+Partially complete. Validated: 2026-12-23. The earlier status was "Complete". See "Validation" for the open work.
 
 ## Context
 
@@ -74,3 +74,26 @@ As a mobile player, shared controls remain usable, text fits its container, and 
 - `pnpm check` and the relevant test suites pass with no new accessibility or CSS diagnostics.
 - Keyboard focus, reduced-motion behavior, contrast, and narrow viewport behavior are verified for shared controls.
 - Game-specific styles remain scoped to the game that owns the behavior.
+
+## Validation
+
+Validated on 2026-12-23 against commit `64d442c`. Contrast values use the WCAG 2 formula and the token values in `src/app.css`.
+
+| Acceptance criterion                                   | Result  | Evidence                                                                                                                  |
+| ------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Tokens and theme values are documented                 | Met     | `src/app.css` groups the tokens and supplies light and dark values.                                                       |
+| Shared styles have one source and no raw colors        | Not met | 17 Svelte files contain color literals. Some are valid game colors, but `ConsentBanner` and `Header` are shared controls. |
+| Dark mode, global style, and responsive e2e tests pass | Met     | These tests passed in all four runs.                                                                                      |
+| Type check and test suites pass                        | Partial | The type check and unit suite pass. The full e2e suite passed in two of four runs. The failed tests are not style tests.  |
+| Focus, motion, contrast, and narrow view are verified  | Not met | The global reduced-motion rule exists. Contrast and focus have the defects below.                                         |
+| Game styles stay in the game that owns them            | Met     | Game styles are scoped to their components.                                                                               |
+
+### Open Work
+
+- [ ] **FR-012**: Correct the light theme contrast. `--color-text-muted` on `--color-surface` is 2.56:1, and `--color-text-light` on `--color-bg-0` is 4.34:1. Normal text needs 4.5:1.
+- [ ] **FR-007**: Correct the light theme focus color. `--color-focus` on `--color-surface` is 2.15:1. A focus indicator needs 3:1.
+- [ ] **FR-007**: Restore the focus outline in `wordle`, `wordle-impossible`, `spelwijze-solver`, and `pinpoint`. These routes set `outline: none`. Some of them use a different focus style as a replacement.
+- [ ] **FR-001**: Use the `--layer-*` tokens. `Header`, `LangDropdown`, and `ConsentBanner` use fixed values from 999 to 10000.
+- [ ] **FR-002**: Replace color literals in shared controls with tokens. Document the game colors that stay local.
+- [ ] **FR-005**: Remove the unused `.spinner` styles from the two Wordle routes. They refer to the undefined token `--color-theme-1-rgb`.
+- [ ] **FR-012**: Add an automated contrast check for the token pairs.

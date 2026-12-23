@@ -2,7 +2,7 @@
 
 ## Status
 
-Complete.
+Partially complete. Validated: 2026-12-23. The earlier status was "Complete". See "Validation" for the open work.
 
 ## Context
 
@@ -172,3 +172,28 @@ As a developer, I can use generic components with caller-provided labels and eve
 - Relevant route e2e tests continue to pass, including navigation, game start, word-length selection, input submission, and loading behavior.
 - `pnpm check`, `pnpm check:style`, and the relevant unit and e2e test suites pass.
 - No generic component contains game-specific copy, route-specific colors, or game business logic.
+
+## Validation
+
+Validated on 2026-12-23 against commit `64d442c`. All components exist, but the migration is not complete.
+
+| Acceptance criterion                                | Result  | Evidence                                                                                            |
+| --------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| Each component has one contract and one owner       | Met     | All components are in `src/lib/components/` and have typed props.                                   |
+| `LoadingState` has all compatible loading paths     | Met     | Queens, Wordle, Impossible Wordle, Pinpoint, `WelcomeScreen`, and `GameState` use it.               |
+| `SegmentedControl` replaces the length selectors    | Met     | Wordle, Impossible Wordle, and the Wordle solver use it.                                            |
+| Compatible buttons and inputs use shared components | Not met | `Button` has no consumer. Only `GameView` uses `Input`. The solvers and Pinpoint use native inputs. |
+| Other primitives are used or have a rationale       | Partial | "Adoption Decisions" covers all of them except `Callout`, which has no consumer.                    |
+| Theme, viewport, motion, and focus checks pass      | Not met | `002-global-styling` lists contrast and focus defects.                                              |
+| Component tests cover each supported state          | Not met | No component test exists.                                                                           |
+| Route e2e tests pass                                | Partial | E2e tests cover navigation. They do not cover game start, length selection, or input submission.    |
+| Type check, style check, and test suites pass       | Partial | The type, style, and unit checks pass. The e2e suite passed in two of four runs.                    |
+| Components contain no game copy or logic            | Met     | The components in this specification contain no game logic.                                         |
+
+### Open Work
+
+- [ ] **FR-002**: Migrate compatible route buttons to `Button`. Board cells and keyboard keys stay local.
+- [ ] **FR-007**: Migrate the compatible solver inputs to `Input`, or document why they stay local.
+- [ ] **FR-021**: Decide on each component without a consumer: `Button`, `Callout`, `DefinitionList`, `DisclosureMenu`, `DocumentationPage`, `EmptyState`, `InlineFormRow`, and `ResultList`. Recommendation: remove a component if no planned change uses it.
+- [ ] Add component tests for the normal, disabled, selected, empty, and error states.
+- [ ] Add e2e tests for game start, length selection, and input submission.
