@@ -45,6 +45,7 @@ function makeEvent(fields: Fields = {}) {
 }
 
 const guess = (word: string) => makeEvent({ guess: [...word] });
+const press = (key: string) => makeEvent({ key });
 
 const loadWordle = async () => (await wordle.load(makeEvent()))!;
 const loadImpossible = async () => (await impossible.load(makeEvent()))!;
@@ -140,6 +141,57 @@ describe('Wordle statistics', () => {
 	});
 });
 
+describe('Wordle game end', () => {
+	const endedGames: [string, string[]][] = [
+		['lost', WRONG_WORDS],
+		['won', [ANSWER]],
+		['won with the last guess', [...WRONG_WORDS.slice(0, 5), ANSWER]]
+	];
+
+	describe.each(endedGames)('after a %s game', (_name, words) => {
+		it.each([
+			['a guess', () => wordle.actions.enter(guess(ANSWER))],
+			['an unknown word', () => wordle.actions.enter(guess('zzzzz'))],
+			['a letter', () => wordle.actions.update(press('a'))],
+			['backspace', () => wordle.actions.update(press('backspace'))]
+		])('rejects %s and keeps the state', async (_input, send) => {
+			await playWordle(words);
+			const savedBefore = await store.getGameState(uid, 'wordle', WORDLE_KEY);
+			const pageBefore = await loadWordle();
+
+			expect(await send()).toMatchObject({ status: 400, data: { gameOver: true } });
+
+			expect(await store.getGameState(uid, 'wordle', WORDLE_KEY)).toEqual(savedBefore);
+			expect(await loadWordle()).toEqual(pageBefore);
+		});
+	});
+
+	it('accepts keys and guesses again after a restart', async () => {
+		await playWordle(WRONG_WORDS);
+		expect((await loadWordle()).answer).toBe(ANSWER);
+		await wordle.actions.restart(makeEvent());
+
+		expect(await wordle.actions.update(press('b'))).toBeUndefined();
+		expect(await wordle.actions.update(press('r'))).toBeUndefined();
+		expect(await wordle.actions.update(press('backspace'))).toBeUndefined();
+		expect((await loadWordle()).guesses[0]).toBe('b');
+
+		await playWordle([ANSWER]);
+		expect((await loadWordle()).answers).toEqual(['xxxxx']);
+	});
+
+	it('rejects an unknown word and an empty key during a game', async () => {
+		expect(await wordle.actions.enter(guess('zzzzz'))).toMatchObject({
+			status: 400,
+			data: { badGuess: true }
+		});
+		expect(await wordle.actions.update(makeEvent())).toMatchObject({
+			status: 400,
+			data: { badGuess: true }
+		});
+	});
+});
+
 describe('Impossible Wordle statistics', () => {
 	it('keeps the totals of two games', async () => {
 		const first = await winImpossible();
@@ -182,6 +234,44 @@ describe('Impossible Wordle statistics', () => {
 			bestTime: 0,
 			gamesPlayed: 5,
 			guessDistribution: { 9: 4, [guesses]: 1 }
+		});
+	});
+});
+
+describe('Impossible Wordle game end', () => {
+	it.each([
+		['a guess', ANSWER],
+		['an unknown word', 'zzzzz']
+	])('rejects %s after a win and keeps the state', async (_input, word) => {
+		await winImpossible();
+		const savedBefore = await store.getGameState(uid, 'wordle-impossible', IMPOSSIBLE_KEY);
+		const pageBefore = await loadImpossible();
+
+		expect(await impossible.actions.enter(guess(word))).toMatchObject({
+			status: 400,
+			data: { gameOver: true }
+		});
+
+		expect(await store.getGameState(uid, 'wordle-impossible', IMPOSSIBLE_KEY)).toEqual(savedBefore);
+		expect(await loadImpossible()).toEqual(pageBefore);
+	});
+
+	it('has no guess limit, and accepts a guess after a restart', async () => {
+		for (let i = 0; i < 8; i += 1) {
+			await impossible.actions.enter(guess(WORDS[1]));
+		}
+		expect((await loadImpossible()).guesses).toHaveLength(8);
+		await winImpossible();
+		await impossible.actions.restart(makeEvent());
+
+		expect(await impossible.actions.enter(guess(WORDS[1]))).toBeUndefined();
+		expect((await loadImpossible()).guesses).toEqual([WORDS[1]]);
+	});
+
+	it('rejects an unknown word during a game', async () => {
+		expect(await impossible.actions.enter(guess('zzzzz'))).toMatchObject({
+			status: 400,
+			data: { badGuess: true }
 		});
 	});
 });

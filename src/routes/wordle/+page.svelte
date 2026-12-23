@@ -148,8 +148,11 @@
 	use:enhance={() => {
 		isLoading = true;
 		// prevent default callback from resetting the form
-		return ({ update }) => {
-			update({ reset: false }).finally(() => {
+		return ({ result, update }) => {
+			const updated = update({ reset: false });
+			// A failure does not reload the data. If the game ended in a different tab, get its result.
+			const gameOver = result.type === 'failure' && result.data?.gameOver;
+			(gameOver ? updated.then(invalidateAll) : updated).finally(() => {
 				isLoading = false;
 			});
 		};

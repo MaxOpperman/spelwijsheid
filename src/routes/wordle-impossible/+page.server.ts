@@ -93,6 +93,11 @@ export const actions = {
 		const savedGame = await getGameState<string>(locals.uid, 'wordle-impossible', lengthKey);
 		const game = new ImpossibleGame(savedGame ?? undefined, wordList, wordLength);
 
+		// This game has no guess limit. Only a win ends it.
+		if (game.isWon()) {
+			return fail(400, { gameOver: true });
+		}
+
 		const data = await request.formData();
 		const guess = data.getAll('guess') as string[];
 

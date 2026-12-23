@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { Game } from './game.ts';
+import { Game, MAX_GUESSES } from './game.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { getWordleWords } from '$lib/words.server.ts';
 import { parseStats, updateStats } from './stats.ts';
@@ -40,7 +40,7 @@ export const load = (async ({ cookies, locals }) => {
 		wordLength,
 		guesses: game.guesses,
 		answers: game.answers,
-		answer: game.answers.length >= 6 ? game.answer : null,
+		answer: game.answers.length >= MAX_GUESSES ? game.answer : null,
 		answerUsesDigraph: game.answer.includes('ĳ'),
 		stats
 	};
@@ -54,6 +54,10 @@ export const actions = {
 		const gameKey = getWordGameKey(locale, wordLength);
 		const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
 		const game = new Game(savedGame ?? undefined, wordList, wordLength);
+
+		if (game.isOver()) {
+			return fail(400, { gameOver: true });
+		}
 
 		const data = await request.formData();
 		const keyPress = data.get('key');
@@ -80,6 +84,10 @@ export const actions = {
 		const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
 		const game = new Game(savedGame ?? undefined, wordList, wordLength);
 
+		if (game.isOver()) {
+			return fail(400, { gameOver: true });
+		}
+
 		const data = await request.formData();
 		const guess = data.getAll('guess') as string[];
 
@@ -101,8 +109,7 @@ export const actions = {
 		const stats = parseStats(savedStats);
 
 		// Determine if the game was won and how many guesses were used
-		const lastAnswer = game.answers.at(-1);
-		const won = lastAnswer === 'x'.repeat(wordLength);
+		const won = game.isWon();
 		const guessCount = won ? game.answers.length : undefined;
 
 		// Update stats and persist them server-side

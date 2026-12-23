@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { confetti } from '@neoconfetti/svelte';
 	import type { PageData } from './$types';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -165,8 +166,11 @@
 	use:enhance={() => {
 		isLoading = true;
 		// prevent default callback from resetting the form
-		return ({ update }) => {
-			update({ reset: false }).finally(() => {
+		return ({ result, update }) => {
+			const updated = update({ reset: false });
+			// A failure does not reload the data. If the game ended in a different tab, get its result.
+			const gameOver = result.type === 'failure' && result.data?.gameOver;
+			(gameOver ? updated.then(invalidateAll) : updated).finally(() => {
 				if (!form?.badGuess) {
 					currentGuess = '';
 				}
