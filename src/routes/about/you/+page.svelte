@@ -251,7 +251,6 @@
 			<section class="data-section">
 				<h2>{$t('about.account')}</h2>
 				<ul>
-					<li><b>{$t('about.userId')}:</b> <code>{data.user.id}</code></li>
 					<li><b>{$t('about.lastSeen')}:</b> {fmtDateTime(data.user.lastSeen)}</li>
 					<li>
 						<b>{$t('about.lastActiveAt')}:</b>
@@ -334,12 +333,12 @@
 						{data.user.matchConfidence ?? $t('about.unknown')}
 					</li>
 					<li>
-						<b>{$t('about.matchedUserIds')}:</b>
+						<b>{$t('about.matchedSessions')}:</b>
 						{#if data.matchedUsers.length > 0}
 							<ul>
-								{#each data.matchedUsers as match (match.id)}
+								{#each data.matchedUsers as match, i (i)}
 									<li>
-										<code>{match.id}</code>
+										{$t('about.matchedSession', { n: i + 1 })}
 										{#if match.matchConfidence}
 											<span class="confidence confidence--{match.matchConfidence}"
 												>({match.matchConfidence})</span
@@ -363,11 +362,9 @@
 						{#each data.nearbyDevices as device, i (i)}
 							{@const days = Math.floor((Date.now() - device.lastSeen.getTime()) / 86_400_000)}
 							<li>
-								{#if device.id}<code>{device.id}</code>{:else}{$t('about.unknown')}{/if} &mdash;
 								{device.deviceType ?? 'Device'} &mdash;
 								{device.os ?? $t('about.unknown')}
 								/ {device.browser ?? $t('about.unknown')} &mdash;
-								{device.ipAddress ?? $t('about.unknown')} &mdash;
 								{days === 0
 									? $t('about.today')
 									: days === 1

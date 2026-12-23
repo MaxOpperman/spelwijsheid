@@ -2,17 +2,95 @@ import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
 import { eq, ne, and, or, isNull, gte, desc } from 'drizzle-orm';
 import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { users, type User } from '$lib/server/db/schema';
 
 export const prerender = false;
 
+/**
+ * The fields of the visitor's own record that the page shows. `id` is absent
+ * on purpose: it is the value of the `uid` session cookie, so it must never
+ * reach the browser outside that `httpOnly` cookie.
+ */
+const PROFILE_FIELDS = [
+	'accuracyRadius',
+	'asn',
+	'browser',
+	'browserFullVersion',
+	'browserVersion',
+	'city',
+	'colorDepth',
+	'colorScheme',
+	'connectionDownlink',
+	'connectionEffectiveType',
+	'connectionType',
+	'consentAnalytics',
+	'consentFunctional',
+	'consentUpdatedAt',
+	'consentVersion',
+	'continent',
+	'continentCode',
+	'country',
+	'cpuArch',
+	'cpuCores',
+	'createdAt',
+	'currentStreak',
+	'darkMode',
+	'dataRetentionExpiresAt',
+	'deletedAt',
+	'deviceMemory',
+	'deviceModel',
+	'deviceType',
+	'deviceVendor',
+	'dpr',
+	'euMember',
+	'fingerprintHash',
+	'geoTimezone',
+	'highContrast',
+	'hoverNone',
+	'identityId',
+	'ip',
+	'isp',
+	'languageHeader',
+	'lastActiveAt',
+	'lastSeen',
+	'lastStreakDate',
+	'latitude',
+	'locale',
+	'longestStreak',
+	'longitude',
+	'matchConfidence',
+	'onboardingCompleted',
+	'os',
+	'osPlatformVersion',
+	'osVersion',
+	'pointerCoarse',
+	'postalCode',
+	'reducedMotion',
+	'referrer',
+	'region',
+	'regionCode',
+	'registeredCountry',
+	'screenH',
+	'screenW',
+	'soundEnabled',
+	'subregion',
+	'timezone',
+	'viewportH',
+	'viewportW',
+	'visitCount'
+] as const satisfies readonly (keyof User)[];
+
+type Profile = Pick<User, (typeof PROFILE_FIELDS)[number]>;
+
+function toProfile(user: User): Profile {
+	return Object.fromEntries(PROFILE_FIELDS.map((field) => [field, user[field]])) as Profile;
+}
+
 export interface NearbyDevice {
-	id: string;
 	os: string | null;
 	browser: string | null;
 	deviceType: string | null;
 	lastSeen: Date;
-	ipAddress: string | null;
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -22,27 +100,25 @@ export const load: PageServerLoad = async ({ locals }) => {
 		throw error(401, 'Unauthorized');
 	}
 
-	let matchedUsers: { id: string; matchConfidence: string | null }[] = [];
+	// Never select the id of another session: it is that visitor's credential.
+	let matchedUsers: { matchConfidence: string | null }[] = [];
 	if (user.identityId) {
-		const siblings = await db
-			.select({ id: users.id, matchConfidence: users.matchConfidence })
+		matchedUsers = await db
+			.select({ matchConfidence: users.matchConfidence })
 			.from(users)
-			.where(eq(users.identityId, user.identityId));
-		matchedUsers = siblings.filter((r) => r.id !== user.id);
+			.where(and(eq(users.identityId, user.identityId), ne(users.id, user.id)));
 	}
 
 	// Other sessions on the same network — anonymised to device-level info only.
 	let nearbyDevices: NearbyDevice[] = [];
 	if (user.consentAnalytics && user.ip) {
 		const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000);
-		const rows = await db
+		nearbyDevices = await db
 			.select({
-				id: users.id,
 				os: users.os,
 				browser: users.browser,
 				deviceType: users.deviceType,
-				lastSeen: users.lastSeen,
-				ipAddress: users.ip
+				lastSeen: users.lastSeen
 			})
 			.from(users)
 			.where(
@@ -60,19 +136,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			)
 			.orderBy(desc(users.lastSeen))
 			.limit(10);
-
-		nearbyDevices = rows.map((r) => ({
-			id: r.id,
-			os: r.os,
-			browser: r.browser,
-			deviceType: r.deviceType,
-			lastSeen: r.lastSeen,
-			ipAddress: r.ipAddress
-		}));
 	}
 
 	return {
-		user,
+		user: toProfile(user),
 		matchedUsers,
 		nearbyDevices
 	};
