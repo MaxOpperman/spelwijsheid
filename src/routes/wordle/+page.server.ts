@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { Game } from './game.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { getWordleWords } from '$lib/words.server.ts';
-import { parseStats, serializeStats, updateStats } from './stats.ts';
+import { parseStats, updateStats } from './stats.ts';
 import { LOCALES } from '$lib/stores/locale';
 import { getGameState, setGameState, clearGameState, recordGameResult } from '$lib/server/user';
 import { getLocale, getWordGameKey, getWordLength, type WordLength } from '$lib/server/word-games';
@@ -31,10 +31,10 @@ export const load = (async ({ cookies, locals }) => {
 
 	const gameKey = getWordGameKey(locale, wordLength);
 	const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
-	const savedStats = await getGameState<string>(locals.uid, 'wordle-stats', gameKey);
+	const savedStats = await getGameState(locals.uid, 'wordle-stats', gameKey);
 
 	const game = new Game(savedGame ?? undefined, wordList, wordLength);
-	const stats = parseStats(savedStats ?? undefined);
+	const stats = parseStats(savedStats);
 
 	return {
 		wordLength,
@@ -96,9 +96,9 @@ export const actions = {
 		const wordList = getWordList(locale, wordLength);
 		const gameKey = getWordGameKey(locale, wordLength);
 		const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
-		const savedStats = await getGameState<string>(locals.uid, 'wordle-stats', gameKey);
+		const savedStats = await getGameState(locals.uid, 'wordle-stats', gameKey);
 		const game = new Game(savedGame ?? undefined, wordList, wordLength);
-		const stats = parseStats(savedStats ?? undefined);
+		const stats = parseStats(savedStats);
 
 		// Determine if the game was won and how many guesses were used
 		const lastAnswer = game.answers.at(-1);
@@ -107,7 +107,7 @@ export const actions = {
 
 		// Update stats and persist them server-side
 		const newStats = updateStats(stats, won, guessCount);
-		await setGameState(locals.uid, 'wordle-stats', serializeStats(newStats), gameKey);
+		await setGameState(locals.uid, 'wordle-stats', newStats, gameKey);
 
 		// Record a result row for unified analytics (Wordle is untimed).
 		await recordGameResult({
