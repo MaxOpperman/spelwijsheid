@@ -81,6 +81,15 @@ Follow the ASD-STE100 standard for all produced code and text.
 - Do not introduce client-side persistence of sensitive information unless explicitly requested and designed according to the project’s privacy model.
 - Keep session logic server-side and avoid serializing secret state into browser cookies.
 
+### 5.4 Commits and releases
+
+- Release Please creates releases and the changelog from the commit history.
+- Use Conventional Commits for all commit messages and pull request titles: `type(optional-scope): description`.
+- Use `feat` for a new feature and `fix` for a bug fix. Use `perf`, `refactor`, `docs`, `style`, `test`, `build`, `ci`, `chore`, or `revert` for other changes.
+- For a breaking change, add `!` after the type or scope, and add a `BREAKING CHANGE:` footer.
+- A squash merge uses the pull request title as the commit message. Make sure that the title is correct. CI checks the title.
+- Do not manually change the version number, `CHANGELOG.md`, or release tags.
+
 ## 6. Acceptance Criteria for Agent Work
 
 A task is only complete when all of the following are true:
