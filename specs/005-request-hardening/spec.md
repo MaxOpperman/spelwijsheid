@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. Priority: P1. Created: 2026-12-23. Implemented: 2026-12-24. One acceptance criterion is not verified, because it needs Docker. See "Validation".
+Partially complete. Priority: P1. Created: 2026-12-23. Implemented: 2026-12-24. One acceptance criterion is not verified, because it needs Docker. See "Validation".
 
 ## Context
 
