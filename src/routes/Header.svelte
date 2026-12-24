@@ -59,7 +59,7 @@
 		bind:this={mobileMenuToggle}
 		class="mobile-menu-toggle"
 		onclick={toggleMenu}
-		aria-label="Toggle menu"
+		aria-label={$t('nav.toggleMenu')}
 		aria-expanded={mobileMenuOpen}
 	>
 		<span class="hamburger"></span>

@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Updated: 2026-12-24. FR-005 and FR-009 are implemented. The Spelwijze logic in the global components and some fixed English labels are open. See "Validation".
+Partially complete. Updated: 2026-12-24. FR-005 and FR-009 are implemented. All fixed labels in the header have translations, and the Spelwijze logic is in its route. The check with a real screen reader and the fixed texts of the Wordle grid are open. See "Validation".
 
 ## Context
 
@@ -43,17 +43,17 @@ As a developer, I can compose a new page from shared primitives without copying 
 
 ## Candidate Components
 
-| Component            | Evidence                                                                   | Boundary                                    |
-| -------------------- | -------------------------------------------------------------------------- | ------------------------------------------- |
-| `AppShell`           | `src/routes/+layout.svelte`                                                | Application chrome only                     |
-| `AppHeader`          | `src/routes/Header.svelte`                                                 | Navigation and shell controls               |
-| `ThemeToggle`        | `src/lib/components/DarkModeToggle.svelte`                                 | Theme preference control                    |
-| `LocaleSelector`     | `src/lib/components/LangDropdown.svelte`                                   | Locale selection                            |
-| `ConsentBanner`      | `src/lib/components/ConsentBanner.svelte`                                  | Consent interaction and presentation        |
-| `StatsPanel`         | Three route-local `StatsPanel.svelte` files                                | Shared metric layout; game data stays local |
-| `LoadingState`       | `GameState.svelte`, Queens, Wordle, and Impossible Wordle routes           | Loading presentation                        |
-| `Modal`              | Completion modal in `src/lib/components/GameView.svelte` and route dialogs | Dialog shell and focus behavior             |
-| `Button` and `Panel` | Repeated button, surface, border, and shadow rules in game components      | Visual primitives only                      |
+| Component            | Evidence                                                                     | Boundary                                    |
+| -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------- |
+| `AppShell`           | `src/routes/+layout.svelte`                                                  | Application chrome only                     |
+| `AppHeader`          | `src/routes/Header.svelte`                                                   | Navigation and shell controls               |
+| `ThemeToggle`        | `src/lib/components/DarkModeToggle.svelte`                                   | Theme preference control                    |
+| `LocaleSelector`     | `src/lib/components/LangDropdown.svelte`                                     | Locale selection                            |
+| `ConsentBanner`      | `src/lib/components/ConsentBanner.svelte`                                    | Consent interaction and presentation        |
+| `StatsPanel`         | Three route-local `StatsPanel.svelte` files                                  | Shared metric layout; game data stays local |
+| `LoadingState`       | `spelwijze/GameState.svelte`, Queens, Wordle, and Impossible Wordle routes   | Loading presentation                        |
+| `Modal`              | Completion modal in `src/routes/spelwijze/GameView.svelte` and route dialogs | Dialog shell and focus behavior             |
+| `Button` and `Panel` | Repeated button, surface, border, and shadow rules in game components        | Visual primitives only                      |
 
 ## Non-Goals
 
@@ -76,14 +76,14 @@ As a developer, I can compose a new page from shared primitives without copying 
 
 Validated on 2026-12-24 with the source code, the component tests, and the full e2e suite.
 
-| Acceptance criterion                                         | Result  | Evidence                                                                                                                                                             |
-| ------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Each primitive has one contract and one owner                | Met     | All primitives are in `src/lib/components/` and have typed props.                                                                                                    |
-| The three statistics panels use the shared layout            | Met     | Queens, Wordle, and Impossible Wordle use `StatsPanel`.                                                                                                              |
-| Header, language, theme, modal, and menu keep their behavior | Met     | The e2e tests cover all these controls. `test-e2e/game-flow.spec.ts` covers the modal in a real browser.                                                             |
-| Keyboard and screen-reader checks cover the primitives       | Partial | `test/components/` covers the keyboard, the focus, the roles, the names, and the states of the menu, selector, toggle, and modal. No test used a real screen reader. |
-| Type check, component tests, and e2e tests pass              | Met     | `pnpm check`, all unit and component tests, and all e2e tests pass.                                                                                                  |
-| Global components contain no route logic                     | Not met | `GameState.svelte`, `GameView.svelte`, and `WelcomeScreen.svelte` contain Spelwijze logic. See FR-009 in `008-server-structure-and-tests`.                           |
+| Acceptance criterion                                         | Result  | Evidence                                                                                                                                                                                            |
+| ------------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Each primitive has one contract and one owner                | Met     | All primitives are in `src/lib/components/` and have typed props.                                                                                                                                   |
+| The three statistics panels use the shared layout            | Met     | Queens, Wordle, and Impossible Wordle use `StatsPanel`.                                                                                                                                             |
+| Header, language, theme, modal, and menu keep their behavior | Met     | The e2e tests cover all these controls. `test-e2e/game-flow.spec.ts` covers the modal in a real browser.                                                                                            |
+| Keyboard and screen-reader checks cover the primitives       | Partial | `test/components/` covers the keyboard, the focus, the roles, the names, and the states of the menu, selector, toggle, and modal. No test used a real screen reader.                                |
+| Type check, component tests, and e2e tests pass              | Met     | `pnpm check`, all unit and component tests, and all e2e tests pass.                                                                                                                                 |
+| Global components contain no route logic                     | Met     | The Spelwijze components are in `src/routes/spelwijze/`. `LetterGrid`, `LetterKeyboard`, and `LetterGame` contain only the presentation that the two Wordle routes share. The routes own the rules. |
 
 ### Findings
 
@@ -98,7 +98,8 @@ The component tests found these defects. All of them are corrected.
 
 - [x] **FR-005**: Use `Button` in the application, and remove `EmptyState`. See "Adoption Decisions" in `003-generic-components`.
 - [x] **FR-006**: Remove the hard-coded English default label `Progress` from `ProgressBar.svelte`. The caller must supply the label.
-- [ ] **FR-006**: Translate the fixed English labels `Toggle dark mode` in `DarkModeToggle.svelte` and `Toggle menu` in `Header.svelte`.
+- [x] **FR-006**: Translate the fixed English labels `Toggle dark mode` in `DarkModeToggle.svelte` and `Toggle menu` in `Header.svelte`. `test/components/shell-controls.spec.ts` checks all locales.
+- [ ] **FR-006**: Translate the fixed texts for screen readers in `LetterGrid` (Dutch) and `LetterKeyboard` (English). They came from the two Wordle routes. `008-server-structure-and-tests` does not permit a change of the user interface in that step.
 - [x] **FR-009**: Add keyboard and focus tests for the menu, selector, toggle, and modal.
-- [ ] **FR-009**: Do a check with a real screen reader.
-- [ ] Move `GameState`, `GameView`, and `WelcomeScreen` out of the global components. FR-009 in `008-server-structure-and-tests` does this work.
+- [ ] **FR-009**: Do a check with a real screen reader. The maintainer must do this.
+- [x] Move `GameState`, `GameView`, and `WelcomeScreen` out of the global components. FR-009 in `008-server-structure-and-tests` did this work.

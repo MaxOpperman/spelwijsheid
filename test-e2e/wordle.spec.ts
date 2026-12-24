@@ -7,6 +7,12 @@ const WORDS = ['crane', 'slate', 'pound', 'light', 'broom', 'fudge'];
 
 const playAgain = (page: Page) => page.locator('button.restart');
 
+/** The letters that the form sends as the guess */
+const typedLetters = (page: Page) =>
+	page
+		.locator('input[name="guess"]:enabled')
+		.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value).join(''));
+
 /** Enter a word and wait for the server to answer. */
 async function enterWord(page: Page, word: string) {
 	await page.keyboard.type(word);
@@ -93,3 +99,25 @@ test.describe('Impossible Wordle', () => {
 		await expect(page.locator('.stat-value').first()).toHaveText('1');
 	});
 });
+
+for (const path of ['/wordle', '/wordle-impossible']) {
+	test(`${path} keeps the letters of a bad guess, and removes them after a good guess`, async ({
+		page
+	}) => {
+		await openPage(page, path);
+		const enter = page.locator('button[data-key="enter"]');
+
+		expect(await enterWord(page, 'zzzzz')).toMatchObject({ type: 'failure', status: 400 });
+		await expect(page.locator('.grid')).toHaveClass(/bad-guess/);
+		await expect(page.locator('.row.current')).toHaveCSS('animation-name', /wiggle/);
+		expect(await typedLetters(page)).toBe('zzzzz');
+		await expect(enter).toBeEnabled();
+
+		for (let i = 0; i < 5; i += 1) await page.keyboard.press('Backspace');
+		await enterWord(page, 'crane');
+		await expect(page.locator('.letter.exact, .letter.close, .letter.missing')).toHaveCount(5);
+		if (await playAgain(page).isVisible()) return;
+		await expect.poll(() => typedLetters(page)).toBe('');
+		await expect(page.locator('.grid')).not.toHaveClass(/bad-guess/);
+	});
+}

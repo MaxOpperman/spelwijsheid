@@ -1,15 +1,27 @@
 <script lang="ts">
 	const base = '';
 	import { t } from '$lib/i18n';
-	import LoadingState from './LoadingState.svelte';
+	import LoadingState from '$lib/components/LoadingState.svelte';
 
-	export let inputChars: string[];
-	export let totalPossibleWords: number;
-	export let hasSavedGame: boolean;
-	export let gamePaused: boolean;
-	export let onStartGame: () => void;
-	export let onResumeGame: () => void;
-	export let onNewGame: () => void;
+	interface Props {
+		inputChars: string[];
+		totalPossibleWords: number;
+		hasSavedGame: boolean;
+		gamePaused: boolean;
+		onStartGame: () => void;
+		onResumeGame: () => void;
+		onNewGame: () => void;
+	}
+
+	let {
+		inputChars,
+		totalPossibleWords,
+		hasSavedGame,
+		gamePaused,
+		onStartGame,
+		onResumeGame,
+		onNewGame
+	}: Props = $props();
 </script>
 
 <h1>Spelwijze</h1>

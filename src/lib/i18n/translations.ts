@@ -13,6 +13,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'nav.queens': 'N-Queens',
 		'nav.wordleSolver': 'Wordle Solver',
 		'nav.spelwijzeSolver': 'Spelwijze Solver',
+		'nav.toggleMenu': 'Toggle menu',
 
 		// Layout
 		'layout.followLinkedIn': 'Follow me on LinkedIn',
@@ -126,6 +127,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.undo': 'Undo',
 		'common.time': 'Time',
 		'common.selectLanguage': 'Select language',
+		'common.toggleDarkMode': 'Toggle dark mode',
 		'common.wordLength': 'Word length',
 		'common.retry': 'Try again',
 
@@ -301,6 +303,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'nav.queens': 'N-Queens',
 		'nav.wordleSolver': 'Wordle Solver',
 		'nav.spelwijzeSolver': 'Spelwijze Solver',
+		'nav.toggleMenu': 'Toggle menu',
 
 		// Layout
 		'layout.followLinkedIn': 'Follow me on LinkedIn',
@@ -414,6 +417,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.undo': 'Undo',
 		'common.time': 'Time',
 		'common.selectLanguage': 'Select language',
+		'common.toggleDarkMode': 'Toggle dark mode',
 		'common.wordLength': 'Word length',
 		'common.retry': 'Try again',
 
@@ -589,6 +593,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'nav.queens': 'N-Koninginnen',
 		'nav.wordleSolver': 'Wordle Oplosser',
 		'nav.spelwijzeSolver': 'Spelwijze Oplosser',
+		'nav.toggleMenu': 'Menu openen of sluiten',
 
 		// Layout
 		'layout.followLinkedIn': 'Volg mij op LinkedIn',
@@ -703,6 +708,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.undo': 'Ongedaan maken',
 		'common.time': 'Tijd',
 		'common.selectLanguage': 'Selecteer taal',
+		'common.toggleDarkMode': 'Donkere modus in- of uitschakelen',
 		'common.wordLength': 'Woordlengte',
 		'common.retry': 'Probeer opnieuw',
 
