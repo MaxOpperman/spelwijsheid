@@ -14,6 +14,7 @@ vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 
 const store = await import('../src/lib/server/user');
+const { setConsent } = await import('../src/lib/server/data-lifecycle');
 const consent = await import('../src/routes/api/consent/+server');
 const preferences = await import('../src/routes/api/preferences/+server');
 const session = await import('../src/routes/api/session/+server');
@@ -137,7 +138,7 @@ describe('GET /api/session', () => {
 
 	it('reflects a decided consent state', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setConsent(user.id, { functional: true, analytics: true });
+		await setConsent(user.id, { functional: true, analytics: true });
 		const refreshed = await store.getOrCreateUser(user.id);
 		const res = await session.GET(makeEvent({ uid: user.id, user: refreshed }));
 		const body = await res.json();
@@ -158,7 +159,7 @@ describe('POST /api/device', () => {
 
 	it('stores screen and viewport size with analytics consent', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setConsent(user.id, { functional: true, analytics: true });
+		await setConsent(user.id, { functional: true, analytics: true });
 		const consented = await store.getOrCreateUser(user.id);
 		const res = await device.POST(
 			makeEvent({
@@ -175,7 +176,7 @@ describe('POST /api/device', () => {
 
 	it('stores device pixel ratio and colour scheme with analytics consent', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setConsent(user.id, { functional: true, analytics: true });
+		await setConsent(user.id, { functional: true, analytics: true });
 		const consented = await store.getOrCreateUser(user.id);
 		const res = await device.POST(
 			makeEvent({
@@ -192,7 +193,7 @@ describe('POST /api/device', () => {
 
 	it('stores hardware and connection signals', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setConsent(user.id, { functional: true, analytics: true });
+		await setConsent(user.id, { functional: true, analytics: true });
 		const consented = await store.getOrCreateUser(user.id);
 		const res = await device.POST(
 			makeEvent({
@@ -224,7 +225,7 @@ describe('POST /api/device', () => {
 
 	it('ignores non-boolean values for pointerCoarse and hoverNone', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setConsent(user.id, { functional: true, analytics: true });
+		await setConsent(user.id, { functional: true, analytics: true });
 		const consented = await store.getOrCreateUser(user.id);
 		await device.POST(
 			makeEvent({

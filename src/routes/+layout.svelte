@@ -3,10 +3,11 @@
 	import { get } from 'svelte/store';
 	import AppShell from '$lib/components/AppShell.svelte';
 	import ConsentBanner from '$lib/components/ConsentBanner.svelte';
+	import '$lib/styles/icons.css';
 	import '../app.css';
 	import { base } from '$app/paths';
-	import { darkMode } from '$lib/stores/darkMode';
-	import { setConsentFromServer, reportDevice } from '$lib/stores/consent';
+	import { setDarkModeFromServer } from '$lib/stores/darkMode';
+	import { consent, setConsentFromServer, reportDevice } from '$lib/stores/consent';
 
 	let { children } = $props();
 
@@ -17,12 +18,9 @@
 			const res = await fetch(`${base}/api/session`);
 			if (!res.ok) return;
 			const data = await res.json();
-			// Only update if the server disagrees, to avoid a redundant write-back.
-			if (get(darkMode) !== (data.darkMode === true)) {
-				darkMode.set(data.darkMode === true);
-			}
+			setDarkModeFromServer(data.darkMode === true);
 			setConsentFromServer(data);
-			if (data.consentAnalytics) {
+			if (data.consentAnalytics && get(consent).analytics) {
 				reportDevice();
 			}
 

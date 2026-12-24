@@ -83,3 +83,9 @@ export function endGame(uid: string): void {
 	clearGenerationState(uid);
 	deleteSession(uid);
 }
+
+/** Delete all data in memory of a visitor. A puzzle in generation is not stored. */
+export function forgetPlayer(uid: string): void {
+	endGame(uid);
+	generationTokens.delete(uid);
+}

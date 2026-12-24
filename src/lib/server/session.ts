@@ -8,11 +8,19 @@ export const THEME_COOKIE = 'theme';
  * Version tag for the current consent copy. Bump this whenever the consent
  * wording or the categories of data collected change, so stored consent can be
  * matched against the policy the user actually agreed to.
+ *
+ * Version 2026-12-24 stores less location data than version 2026-07-01, and it
+ * adds no data category. Thus, consent for the older version stays valid, and the
+ * stored row keeps the version that the visitor accepted. If a new version adds a
+ * category, the app must ask the visitors with an older version again.
  */
-export const CONSENT_VERSION = '2026-07-01';
+export const CONSENT_VERSION = '2026-12-24';
 
 /** How long analytics data may be retained after the last consent decision. */
 export const DATA_RETENTION_DAYS = 365;
+
+/** The app deletes a user without consent and game data after this inactive period. */
+export const INACTIVE_USER_DAYS = 30;
 
 /**
  * Persistent UUID cookie options. Max-Age is capped at ~400 days by modern

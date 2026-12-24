@@ -6,11 +6,12 @@ import { drizzle } from 'drizzle-orm/pglite';
 
 const MIGRATIONS_DIR = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
-/** Concatenate every generated migration SQL file, in order. */
-function allMigrationsSql(): string {
+/** Concatenate the generated migration SQL files from `start` to `end`, in order. */
+export function migrationsSql(start = 0, end?: number): string {
 	return readdirSync(MIGRATIONS_DIR)
 		.filter((f) => f.endsWith('.sql'))
 		.sort()
+		.slice(start, end)
 		.map((f) => readFileSync(join(MIGRATIONS_DIR, f), 'utf-8'))
 		.join('\n')
 		.replaceAll('--> statement-breakpoint', '');
@@ -23,6 +24,6 @@ function allMigrationsSql(): string {
 export async function createMigratedDb() {
 	const client = new PGlite();
 	const db = drizzle(client);
-	await client.exec(allMigrationsSql());
+	await client.exec(migrationsSql());
 	return { client, db };
 }

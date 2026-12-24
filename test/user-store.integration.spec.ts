@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import { readdirSync, readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { join } from 'path';
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
+import type { PGlite } from '@electric-sql/pglite';
+import { eq } from 'drizzle-orm';
+import { users, type User } from '../src/lib/server/db/schema';
+import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
 
 // A stable proxy is installed in place of the real `./db` module. It forwards
@@ -20,29 +19,21 @@ vi.mock('$env/dynamic/private', () => ({ env: {} }));
 
 // Import the module under test *after* the mock is registered.
 const store = await import('../src/lib/server/user');
+const { setConsent } = await import('../src/lib/server/data-lifecycle');
+const { updateAnalytics } = await import('../src/lib/server/analytics-fields');
 
 let client: PGlite;
-
-const MIGRATIONS_DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
-
-/** Concatenate every generated migration SQL file, in order. */
-function allMigrationsSql(): string {
-	return readdirSync(MIGRATIONS_DIR)
-		.filter((f) => f.endsWith('.sql'))
-		.sort()
-		.map((f) => readFileSync(join(MIGRATIONS_DIR, f), 'utf-8'))
-		.join('\n')
-		.replaceAll('--> statement-breakpoint', '');
-}
+let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
 
 beforeAll(async () => {
-	client = new PGlite();
-	const db = drizzle(client);
+	({ client, db } = await createMigratedDb());
 	setReal(db);
-
-	// Apply the real migration SQL (strip drizzle's statement-breakpoint markers).
-	await client.exec(allMigrationsSql());
 });
+
+/** Write a row directly, without the consent check. */
+async function patchUser(id: string, patch: Partial<User>): Promise<void> {
+	await db.update(users).set(patch).where(eq(users.id, id));
+}
 
 afterAll(async () => {
 	await client.close();
@@ -99,16 +90,17 @@ describe('user preferences', () => {
 	it('persists consent and stamps consentUpdatedAt', async () => {
 		const user = await store.getOrCreateUser(undefined);
 		expect(user.consentUpdatedAt).toBeNull();
-		await store.setConsent(user.id, { functional: true, analytics: true });
+		await setConsent(user.id, { functional: true, analytics: true });
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.consentFunctional).toBe(true);
 		expect(again.consentAnalytics).toBe(true);
 		expect(again.consentUpdatedAt).toBeInstanceOf(Date);
 	});
 
-	it('updates arbitrary analytics fields via updateUser', async () => {
+	it('stores analytics fields with consent', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.updateUser(user.id, {
+		await setConsent(user.id, { functional: true, analytics: true });
+		await updateAnalytics(user.id, {
 			ip: '203.0.113.7',
 			country: 'Netherlands',
 			browser: 'Firefox',
@@ -171,11 +163,20 @@ describe('engagement tracking', () => {
 		const user = await store.getOrCreateUser(undefined);
 		expect(user.visitCount).toBe(0);
 		expect(user.lastActiveAt).toBeNull();
+		await setConsent(user.id, { functional: true, analytics: true });
 		await store.recordVisit(user.id);
 		await store.recordVisit(user.id);
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.visitCount).toBe(2);
 		expect(again.lastActiveAt).toBeInstanceOf(Date);
+	});
+
+	it('does not record a visit without consent', async () => {
+		const user = await store.getOrCreateUser(undefined);
+		await store.recordVisit(user.id);
+		const again = await store.getOrCreateUser(user.id);
+		expect(again.visitCount).toBe(0);
+		expect(again.lastActiveAt).toBeNull();
 	});
 
 	it('starts a daily streak on the first recorded result', async () => {
@@ -199,7 +200,7 @@ describe('engagement tracking', () => {
 describe('consent compliance', () => {
 	it('stamps the consent version and a retention window when analytics is granted', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setConsent(user.id, { functional: true, analytics: true });
+		await setConsent(user.id, { functional: true, analytics: true });
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.consentVersion).toBeTruthy();
 		expect(again.dataRetentionExpiresAt).toBeInstanceOf(Date);
@@ -208,7 +209,7 @@ describe('consent compliance', () => {
 
 	it('clears the retention window when analytics is declined', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setConsent(user.id, { functional: true, analytics: false });
+		await setConsent(user.id, { functional: true, analytics: false });
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.consentVersion).toBeTruthy();
 		expect(again.dataRetentionExpiresAt).toBeNull();
@@ -329,8 +330,8 @@ describe('cross-instance coupling', () => {
 	/** Create a consented instance with the given signals and couple it. */
 	async function makeInstance(signals: Partial<typeof DESKTOP> = {}) {
 		const u = await store.getOrCreateUser(undefined);
-		await store.setConsent(u.id, { functional: true, analytics: true });
-		await store.updateUser(u.id, { ...DESKTOP, ...signals });
+		await setConsent(u.id, { functional: true, analytics: true });
+		await patchUser(u.id, { ...DESKTOP, ...signals });
 		await store.coupleInstance(u.id);
 		return u.id;
 	}
@@ -384,11 +385,152 @@ describe('cross-instance coupling', () => {
 
 	it('does not couple instances without analytics consent', async () => {
 		const u = await store.getOrCreateUser(undefined);
-		await store.updateUser(u.id, DESKTOP);
+		await patchUser(u.id, DESKTOP);
 		await store.coupleInstance(u.id);
 		const after = await store.getOrCreateUser(u.id);
 		expect(after.identityId).toBeNull();
 		expect(after.matchConfidence).toBeNull();
+		expect(after.fingerprintHash).toBeNull();
+	});
+
+	async function countIdentities(): Promise<number> {
+		const { rows } = await client.query<{ n: number }>(
+			'SELECT count(*)::int AS n FROM identities;'
+		);
+		return rows[0].n;
+	}
+
+	it('gives the match an identity if it has none', async () => {
+		const aId = await makeInstance();
+		await patchUser(aId, { identityId: null, matchConfidence: null });
+
+		const bId = await makeInstance();
+
+		const a = await store.getOrCreateUser(aId);
+		const b = await store.getOrCreateUser(bId);
+		expect(a.identityId).not.toBeNull();
+		expect(b.identityId).toBe(a.identityId);
+		expect(a.matchConfidence).toBe('strong');
+	});
+
+	it('selects the match with the highest score', async () => {
+		const strongId = await makeInstance();
+		// This instance is more recent, so the app examines it first.
+		const weakId = await makeInstance({ os: 'Linux', browser: 'Firefox', deviceType: 'tablet' });
+		await patchUser(strongId, { lastActiveAt: new Date(Date.now() - 86_400_000) });
+		await patchUser(weakId, { lastActiveAt: new Date() });
+
+		const meId = await makeInstance();
+
+		const me = await store.getOrCreateUser(meId);
+		expect(me.identityId).toBe((await store.getOrCreateUser(strongId)).identityId);
+		expect(me.matchConfidence).toBe('strong');
+	});
+
+	it('keeps the identity and the confidence if a later capture has no match', async () => {
+		const aId = await makeInstance();
+		const bId = await makeInstance();
+		const before = await store.getOrCreateUser(bId);
+		await patchUser(aId, { fingerprintHash: null, ip: null });
+
+		await store.coupleInstance(bId);
+
+		const after = await store.getOrCreateUser(bId);
+		expect(after.identityId).toBe(before.identityId);
+		expect(after.matchConfidence).toBe('strong');
+	});
+
+	it('deletes the old identity when its only member moves to a match', async () => {
+		const aId = await makeInstance({ ip: '198.51.100.1' });
+		const bId = await makeInstance({ os: 'Linux', browser: 'Firefox', ip: '198.51.100.2' });
+		expect(await countIdentities()).toBe(2);
+		await patchUser(bId, DESKTOP);
+
+		await store.coupleInstance(bId);
+
+		const b = await store.getOrCreateUser(bId);
+		expect(b.identityId).toBe((await store.getOrCreateUser(aId)).identityId);
+		expect(await countIdentities()).toBe(1);
+	});
+
+	/** Do an action immediately before the transaction that links the instances. */
+	function beforeLink(action: () => Promise<void>): void {
+		setReal(
+			new Proxy(db, {
+				get(target, prop) {
+					const value = Reflect.get(target, prop);
+					if (typeof value !== 'function') return value;
+					if (prop !== 'transaction') return value.bind(target);
+					return async (...args: unknown[]) => {
+						setReal(db);
+						await action();
+						return value.apply(target, args);
+					};
+				}
+			})
+		);
+	}
+
+	it('does not link an instance that withdraws consent during the capture', async () => {
+		const aId = await makeInstance();
+		const bId = await makeInstance();
+		beforeLink(() => setConsent(bId, { functional: true, analytics: false }));
+
+		await store.coupleInstance(bId);
+
+		const b = await store.getOrCreateUser(bId);
+		expect(b.identityId).toBeNull();
+		expect(b.fingerprintHash).toBeNull();
+		expect((await store.getOrCreateUser(aId)).identityId).not.toBeNull();
+	});
+
+	it('does not link an instance to a match that withdraws consent during the capture', async () => {
+		const aId = await makeInstance();
+		await patchUser(aId, { identityId: null });
+		const bId = await makeInstance({ ip: '198.51.100.9', os: 'Linux', browser: 'Firefox' });
+		const ownIdentity = (await store.getOrCreateUser(bId)).identityId;
+		await patchUser(bId, DESKTOP);
+		beforeLink(() => setConsent(aId, { functional: true, analytics: false }));
+
+		await store.coupleInstance(bId);
+
+		const b = await store.getOrCreateUser(bId);
+		expect(b.identityId).toBe(ownIdentity);
+		expect(b.matchConfidence).toBeNull();
+		expect((await store.getOrCreateUser(aId)).identityId).toBeNull();
+	});
+
+	it('does not store a fingerprint if consent ends after the app reads the signals', async () => {
+		const id = await makeInstance();
+		await patchUser(id, { fingerprintHash: null });
+		const withdraw = () => setConsent(id, { functional: true, analytics: false });
+		setReal(
+			new Proxy(db, {
+				get(target, prop) {
+					const value = Reflect.get(target, prop);
+					if (typeof value !== 'function') return value;
+					if (prop !== 'update') return value.bind(target);
+					// The first update is the fingerprint. Delay it until after the withdrawal.
+					return (table: typeof users) => ({
+						set: (patch: Partial<User>) => ({
+							where: (condition: never) => ({
+								returning: async () => {
+									setReal(db);
+									await withdraw();
+									return target.update(table).set(patch).where(condition).returning();
+								}
+							})
+						})
+					});
+				}
+			})
+		);
+
+		await store.coupleInstance(id);
+
+		const after = await store.getOrCreateUser(id);
+		expect(after.fingerprintHash).toBeNull();
+		expect(after.identityId).toBeNull();
 	});
 
 	it('unlinks an instance when analytics consent is withdrawn', async () => {
@@ -396,7 +538,7 @@ describe('cross-instance coupling', () => {
 		const bId = await makeInstance();
 		expect((await store.getOrCreateUser(bId)).identityId).not.toBeNull();
 
-		await store.unlinkInstance(bId);
+		await setConsent(bId, { functional: true, analytics: false });
 		const b = await store.getOrCreateUser(bId);
 		expect(b.identityId).toBeNull();
 		expect(b.fingerprintHash).toBeNull();

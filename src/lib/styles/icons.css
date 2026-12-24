@@ -1,0 +1,86 @@
+/*
+ * The icons and flags that the app uses, from pinned npm packages. The app hosts
+ * these files, so the browser does not contact a third party.
+ * To add an icon, copy its rule from the package. test/icons.spec.ts fails if a
+ * component uses an icon that is not in this file.
+ */
+
+/*!
+ * Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com
+ * License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License)
+ * Copyright 2024 Fonticons, Inc.
+ */
+@font-face {
+	font-family: 'Font Awesome 6 Brands';
+	font-style: normal;
+	font-weight: 400;
+	font-display: block;
+	src: url('@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Font Awesome 6 Free';
+	font-style: normal;
+	font-weight: 900;
+	font-display: block;
+	src: url('@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2') format('woff2');
+}
+
+.fa-solid,
+.fa-brands {
+	-moz-osx-font-smoothing: grayscale;
+	-webkit-font-smoothing: antialiased;
+	display: inline-block;
+	font-style: normal;
+	font-variant: normal;
+	line-height: 1;
+	text-rendering: auto;
+}
+
+.fa-solid {
+	font-family: 'Font Awesome 6 Free';
+	font-weight: 900;
+}
+
+.fa-brands {
+	font-family: 'Font Awesome 6 Brands';
+	font-weight: 400;
+}
+
+.fa-arrow-left::before {
+	content: '\f060';
+}
+
+.fa-circle-pause::before {
+	content: '\f28b';
+}
+
+.fa-github::before {
+	content: '\f09b';
+}
+
+/*! flag-icons 7.2.3 - https://github.com/lipis/flag-icons - MIT License */
+.fi {
+	position: relative;
+	display: inline-block;
+	line-height: 1em;
+	background-position: 50%;
+	background-repeat: no-repeat;
+	background-size: contain;
+}
+
+.fi::before {
+	content: ' ';
+}
+
+.fi-gb {
+	background-image: url('flag-icons/flags/1x1/gb.svg');
+}
+
+.fi-nl {
+	background-image: url('flag-icons/flags/1x1/nl.svg');
+}
+
+.fi-us {
+	background-image: url('flag-icons/flags/1x1/us.svg');
+}

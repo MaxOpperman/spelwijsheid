@@ -11,14 +11,13 @@ export function setCookie(name: string, value: string, maxAgeSeconds: number): v
 	document.cookie = `${name}=${value};path=/;max-age=${maxAgeSeconds};samesite=lax`;
 }
 
-export function postJsonBestEffort(path: string, body: unknown): Promise<void> {
+/** Post JSON without an exception. The result is true if the server accepted it. */
+export function postJsonBestEffort(path: string, body: unknown): Promise<boolean> {
 	return fetch(`${base}${path}`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify(body)
 	})
-		.then(() => undefined)
-		.catch(() => {
-			/* best-effort */
-		});
+		.then((response) => response.ok)
+		.catch(() => false);
 }

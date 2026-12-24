@@ -35,9 +35,10 @@ export const identities = pgTable('identities', {
 /**
  * One row per visitor, keyed by the UUID stored in the `uid` cookie.
  *
- * Functional fields (dark_mode, consent flags) are always stored. Analytics
- * fields (ip, location, browser, os, screen size) are only populated once the
- * user has granted analytics consent.
+ * Functional fields (preferences, consent state, streaks) are always stored.
+ * Analytics fields are stored only with analytics consent. The list of analytics
+ * fields is `ANALYTICS_FIELDS` in `../analytics-fields.ts`. Add each new
+ * analytics column to that list. If not, withdrawal and expiry do not delete it.
  */
 export const users = pgTable('users', {
 	id: uuid('id').primaryKey().defaultRandom(),
@@ -59,36 +60,31 @@ export const users = pgTable('users', {
 	consentUpdatedAt: timestamp('consent_updated_at', { withTimezone: true }),
 	consentVersion: text('consent_version'),
 
-	// Data-lifecycle / compliance
-	deletedAt: timestamp('deleted_at', { withTimezone: true }),
+	// The daily retention task deletes the analytics data after this date.
 	dataRetentionExpiresAt: timestamp('data_retention_expires_at', { withTimezone: true }),
 
-	// Engagement / behavioral (only stored with analytics consent)
-	visitCount: integer('visit_count').notNull().default(0),
-	lastActiveAt: timestamp('last_active_at', { withTimezone: true }),
+	// Play streak (functional: a game feature, stored without analytics consent)
 	currentStreak: integer('current_streak').notNull().default(0),
 	longestStreak: integer('longest_streak').notNull().default(0),
 	lastStreakDate: date('last_streak_date'),
+
+	// Engagement (only stored with analytics consent)
+	visitCount: integer('visit_count').notNull().default(0),
+	lastActiveAt: timestamp('last_active_at', { withTimezone: true }),
 	referrer: text('referrer'),
 
 	// Analytics (only stored with analytics consent)
 	ip: text('ip'),
 	isp: text('isp'),
 	asn: integer('asn'),
+	// Location: never more precise than the country and the region.
 	continent: text('continent'),
 	continentCode: text('continent_code'),
 	euMember: boolean('eu_member'),
 	country: text('country'),
 	region: text('region'),
 	regionCode: text('region_code'),
-	city: text('city'),
-	postalCode: text('postal_code'),
-	latitude: real('latitude'),
-	longitude: real('longitude'),
-	accuracyRadius: integer('accuracy_radius'),
-	geoTimezone: text('geo_timezone'),
 	registeredCountry: text('registered_country'),
-	subregion: text('subregion'),
 	browser: text('browser'),
 	browserVersion: text('browser_version'),
 	os: text('os'),

@@ -1,20 +1,8 @@
-import type { Handle } from '@sveltejs/kit';
-import { building } from '$app/environment';
-import {
-	getOrCreateUser,
-	touchLastSeen,
-	updateUser,
-	recordVisit,
-	coupleInstance
-} from '$lib/server/user';
-import {
-	getClientIp,
-	lookupGeo,
-	lookupIsp,
-	parseUserAgent,
-	parseClientHints
-} from '$lib/server/analytics';
-import type { User } from '$lib/server/db/schema';
+import type { Handle, ServerInit } from '@sveltejs/kit';
+import { building, dev } from '$app/environment';
+import { getOrCreateUser, touchLastSeen } from '$lib/server/user';
+import { captureAnalytics } from '$lib/server/analytics-capture';
+import { startRetentionSchedule } from '$lib/server/retention-schedule';
 import {
 	UID_COOKIE,
 	THEME_COOKIE,
@@ -22,6 +10,16 @@ import {
 	themeCookieOptions
 } from '$lib/server/session';
 import { isScannerPath } from '$lib/server/request-filter';
+
+/**
+ * Start the daily retention task when the production server starts. The build,
+ * the prerendering, and the development server (also used by the e2e tests) do
+ * not start it.
+ */
+export const init: ServerInit = () => {
+	if (building || dev) return;
+	startRetentionSchedule();
+};
 
 export const handle: Handle = async ({ event, resolve }) => {
 	// During prerendering (build time) there is no real request and no database.
@@ -67,53 +65,3 @@ export const handle: Handle = async ({ event, resolve }) => {
 	);
 	return response;
 };
-
-async function captureAnalytics(
-	event: Parameters<Handle>[0]['event'],
-	userId: string
-): Promise<void> {
-	const ip = getClientIp(event.request.headers, event.getClientAddress);
-	const ua = parseUserAgent(event.request.headers.get('user-agent'));
-	const hints = parseClientHints(event.request.headers);
-	const [geo, asnInfo] = await Promise.all([lookupGeo(ip), lookupIsp(ip)]);
-	const patch: Partial<User> = {
-		ip,
-		isp: asnInfo.isp,
-		asn: asnInfo.asn,
-		continent: geo.continent,
-		continentCode: geo.continentCode,
-		euMember: geo.euMember,
-		country: geo.country,
-		registeredCountry: geo.registeredCountry,
-		region: geo.region,
-		regionCode: geo.regionCode,
-		subregion: geo.subregion,
-		city: geo.city,
-		postalCode: geo.postalCode,
-		latitude: geo.latitude,
-		longitude: geo.longitude,
-		accuracyRadius: geo.accuracyRadius,
-		geoTimezone: geo.geoTimezone,
-		browser: ua.browser,
-		browserVersion: ua.browserVersion,
-		os: ua.os,
-		osVersion: ua.osVersion,
-		deviceType: ua.deviceType,
-		deviceVendor: ua.deviceVendor,
-		deviceModel: ua.deviceModel
-	};
-	if (hints.cpuArch) patch.cpuArch = hints.cpuArch;
-	if (hints.osPlatformVersion) patch.osPlatformVersion = hints.osPlatformVersion;
-	if (hints.browserFullVersion) patch.browserFullVersion = hints.browserFullVersion;
-	// Only set these when present so we keep the first-touch referrer / language
-	// rather than nulling them on subsequent requests that omit the header.
-	const language = event.request.headers.get('accept-language');
-	if (language) patch.languageHeader = language;
-	const referrer = event.request.headers.get('referer');
-	if (referrer) patch.referrer = referrer;
-
-	await updateUser(userId, patch);
-	await recordVisit(userId);
-	// Group this instance with other devices/browsers of the same person.
-	await coupleInstance(userId);
-}
