@@ -6,8 +6,8 @@
 	let { data }: { data: PageData } = $props();
 
 	// Explicit locale + timeZone makes output identical on SSR and client, preventing hydration mismatches.
-	const tz = $derived(data.user.timezone ?? 'UTC');
-	const loc = $derived(data.user.locale ?? 'en-US');
+	const tz = $derived(data.user?.timezone ?? 'UTC');
+	const loc = $derived(data.user?.locale ?? 'en-US');
 	const fmtDate = (d: Date | string) => new Date(d).toLocaleDateString(loc, { timeZone: tz });
 	const fmtDateTime = (d: Date | string) =>
 		new Date(d).toLocaleString(loc, { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' });
@@ -22,298 +22,303 @@
 
 	<p class="intro">{$t('about.hereIsInfo')}</p>
 
-	{#if !data.user.consentAnalytics}
+	{#if !data.user?.consentAnalytics}
 		<div class="notice">
-			<p>{$t('about.consentNote')}</p>
+			<p>{data.user ? $t('about.consentNote') : $t('about.noData')}</p>
 		</div>
 	{/if}
 
-	<PrivacyControls analytics={data.user.consentAnalytics} />
+	<PrivacyControls analytics={data.user?.consentAnalytics ?? false} />
 
-	<div class="sections">
-		<section class="data-section">
-			<h2>{$t('about.functionalPreferences')}</h2>
-			<ul>
-				<li>
-					<b>{$t('about.darkMode')}:</b>
-					{data.user.darkMode ? $t('about.enabled') : $t('about.disabled')}
-				</li>
-				<li><b>{$t('about.locale')}:</b> {data.user.locale ?? $t('about.auto')}</li>
-				<li><b>{$t('about.timezone')}:</b> {data.user.timezone ?? $t('about.unknown')}</li>
-				<li>
-					<b>{$t('about.reducedMotion')}:</b>
-					{data.user.reducedMotion ? $t('about.enabled') : $t('about.disabled')}
-				</li>
-				<li>
-					<b>{$t('about.highContrast')}:</b>
-					{data.user.highContrast ? $t('about.enabled') : $t('about.disabled')}
-				</li>
-				<li>
-					<b>{$t('about.sound')}:</b>
-					{data.user.soundEnabled ? $t('about.enabled') : $t('about.disabled')}
-				</li>
-			</ul>
-		</section>
-
-		<section class="data-section">
-			<h2>{$t('about.engagementStats')}</h2>
-			<ul>
-				<li>
-					<b>{$t('about.firstVisit')}:</b>
-					{fmtDate(data.user.createdAt)}
-				</li>
-				<li><b>{$t('about.totalVisits')}:</b> {data.user.visitCount}</li>
-				<li><b>{$t('about.currentStreak')}:</b> {data.user.currentStreak} {$t('about.days')}</li>
-				<li><b>{$t('about.longestStreak')}:</b> {data.user.longestStreak} {$t('about.days')}</li>
-				<li>
-					<b>{$t('about.onboardingCompleted')}:</b>
-					{data.user.onboardingCompleted ? $t('about.yes') : $t('about.no')}
-				</li>
-			</ul>
-		</section>
-
-		<section class="data-section">
-			<h2>{$t('about.browserEnvironment')}</h2>
-			<ul>
-				<li>
-					<b>{$t('about.browser')}:</b>
-					{data.user.browser ?? $t('about.unknown')}
-					{data.user.browserVersion ?? ''}
-				</li>
-				{#if data.user.browserFullVersion}
-					<li>
-						<b>{$t('about.browserFullVersion')}:</b> <code>{data.user.browserFullVersion}</code>
-					</li>
-				{/if}
-				<li>
-					<b>{$t('about.os')}:</b>
-					{data.user.os ?? $t('about.unknown')}
-					{data.user.osVersion ?? ''}
-				</li>
-				{#if data.user.osPlatformVersion}
-					<li><b>{$t('about.osPlatformVersion')}:</b> {data.user.osPlatformVersion}</li>
-				{/if}
-				<li>
-					<b>{$t('about.device')}:</b>
-					{data.user.deviceVendor ?? ''}
-					{data.user.deviceModel ?? ''} ({data.user.deviceType ?? $t('about.desktop')})
-				</li>
-				{#if data.user.cpuArch}
-					<li><b>{$t('about.cpuArch')}:</b> {data.user.cpuArch}</li>
-				{/if}
-				<li><b>{$t('about.cpuCores')}:</b> {data.user.cpuCores ?? $t('about.unknown')}</li>
-				<li>
-					<b>{$t('about.deviceMemory')}:</b>
-					{data.user.deviceMemory != null ? `${data.user.deviceMemory} GB` : $t('about.unknown')}
-				</li>
-				<li>
-					<b>{$t('about.screenSize')}:</b>
-					{data.user.screenW ? `${data.user.screenW}x${data.user.screenH}` : $t('about.unknown')}
-				</li>
-				<li><b>{$t('about.pixelRatio')}:</b> {data.user.dpr ?? $t('about.unknown')}</li>
-				<li>
-					<b>{$t('about.colorDepth')}:</b>
-					{data.user.colorDepth != null ? `${data.user.colorDepth}-bit` : $t('about.unknown')}
-				</li>
-				<li>
-					<b>{$t('about.pointerCoarse')}:</b>
-					{data.user.pointerCoarse == null
-						? $t('about.unknown')
-						: data.user.pointerCoarse
-							? $t('about.yes')
-							: $t('about.no')}
-				</li>
-				<li>
-					<b>{$t('about.hoverNone')}:</b>
-					{data.user.hoverNone == null
-						? $t('about.unknown')
-						: data.user.hoverNone
-							? $t('about.no')
-							: $t('about.yes')}
-				</li>
-				<li>
-					<b>{$t('about.connectionType')}:</b>
-					{data.user.connectionType ?? $t('about.unknown')}
-				</li>
-				<li>
-					<b>{$t('about.connectionEffectiveType')}:</b>
-					{data.user.connectionEffectiveType ?? $t('about.unknown')}
-				</li>
-				<li>
-					<b>{$t('about.connectionDownlink')}:</b>
-					{data.user.connectionDownlink != null
-						? `${data.user.connectionDownlink} Mbps`
-						: $t('about.unknown')}
-				</li>
-			</ul>
-		</section>
-
-		<section class="data-section">
-			<h2>{$t('about.location')}</h2>
-			<ul>
-				<li>
-					<b>{$t('about.continent')}:</b>
-					{data.user.continent ?? $t('about.unknown')}{data.user.continentCode
-						? ` (${data.user.continentCode})`
-						: ''}
-				</li>
-				<li><b>{$t('about.country')}:</b> {data.user.country ?? $t('about.unknown')}</li>
-				{#if data.user.registeredCountry && data.user.registeredCountry !== data.user.country}
-					<li><b>{$t('about.registeredCountry')}:</b> {data.user.registeredCountry}</li>
-				{/if}
-				<li>
-					<b>{$t('about.euMember')}:</b>
-					{data.user.euMember == null
-						? $t('about.unknown')
-						: data.user.euMember
-							? $t('about.yes')
-							: $t('about.no')}
-				</li>
-				<li>
-					<b>{$t('about.region')}:</b>
-					{data.user.region ?? $t('about.unknown')}{data.user.regionCode
-						? ` (${data.user.regionCode})`
-						: ''}
-				</li>
-				<li><b>{$t('about.ipAddress')}:</b> {data.user.ip ?? $t('about.hidden')}</li>
-				<li><b>{$t('about.isp')}:</b> {data.user.isp ?? $t('about.unknown')}</li>
-				<li>
-					<b>{$t('about.asn')}:</b>
-					{data.user.asn != null ? `AS${data.user.asn}` : $t('about.unknown')}
-				</li>
-			</ul>
-		</section>
-	</div>
-
-	<details class="advanced">
-		<summary>{$t('about.advanced')}</summary>
-		<p class="advanced-desc">{$t('about.advancedDesc')}</p>
+	{#if data.user}
 		<div class="sections">
 			<section class="data-section">
-				<h2>{$t('about.account')}</h2>
-				<ul>
-					<li><b>{$t('about.lastSeen')}:</b> {fmtDateTime(data.user.lastSeen)}</li>
-					<li>
-						<b>{$t('about.lastActiveAt')}:</b>
-						{data.user.lastActiveAt ? fmtDateTime(data.user.lastActiveAt) : $t('about.never')}
-					</li>
-					<li>
-						<b>{$t('about.lastStreakDate')}:</b>
-						{data.user.lastStreakDate ?? $t('about.never')}
-					</li>
-					<li><b>{$t('about.referrer')}:</b> {data.user.referrer ?? $t('about.unknown')}</li>
-				</ul>
-			</section>
-
-			<section class="data-section">
-				<h2>{$t('about.consent')}</h2>
+				<h2>{$t('about.functionalPreferences')}</h2>
 				<ul>
 					<li>
-						<b>{$t('about.consentFunctional')}:</b>
-						{data.user.consentFunctional ? $t('about.yes') : $t('about.no')}
+						<b>{$t('about.darkMode')}:</b>
+						{data.user.darkMode ? $t('about.enabled') : $t('about.disabled')}
+					</li>
+					<li><b>{$t('about.locale')}:</b> {data.user.locale ?? $t('about.auto')}</li>
+					<li><b>{$t('about.timezone')}:</b> {data.user.timezone ?? $t('about.unknown')}</li>
+					<li>
+						<b>{$t('about.reducedMotion')}:</b>
+						{data.user.reducedMotion ? $t('about.enabled') : $t('about.disabled')}
 					</li>
 					<li>
-						<b>{$t('about.consentUpdatedAt')}:</b>
-						{data.user.consentUpdatedAt
-							? fmtDateTime(data.user.consentUpdatedAt)
-							: $t('about.never')}
+						<b>{$t('about.highContrast')}:</b>
+						{data.user.highContrast ? $t('about.enabled') : $t('about.disabled')}
 					</li>
 					<li>
-						<b>{$t('about.consentVersion')}:</b>
-						{data.user.consentVersion ?? $t('about.unknown')}
+						<b>{$t('about.sound')}:</b>
+						{data.user.soundEnabled ? $t('about.enabled') : $t('about.disabled')}
 					</li>
 				</ul>
 			</section>
 
 			<section class="data-section">
-				<h2>{$t('about.dataLifecycle')}</h2>
+				<h2>{$t('about.engagementStats')}</h2>
 				<ul>
 					<li>
-						<b>{$t('about.dataRetentionExpiresAt')}:</b>
-						{data.user.dataRetentionExpiresAt
-							? fmtDateTime(data.user.dataRetentionExpiresAt)
-							: $t('about.never')}
+						<b>{$t('about.firstVisit')}:</b>
+						{fmtDate(data.user.createdAt)}
+					</li>
+					<li><b>{$t('about.totalVisits')}:</b> {data.user.visitCount}</li>
+					<li><b>{$t('about.currentStreak')}:</b> {data.user.currentStreak} {$t('about.days')}</li>
+					<li><b>{$t('about.longestStreak')}:</b> {data.user.longestStreak} {$t('about.days')}</li>
+					<li>
+						<b>{$t('about.onboardingCompleted')}:</b>
+						{data.user.onboardingCompleted ? $t('about.yes') : $t('about.no')}
 					</li>
 				</ul>
 			</section>
 
 			<section class="data-section">
-				<h2>{$t('about.networkEnvironment')}</h2>
+				<h2>{$t('about.browserEnvironment')}</h2>
 				<ul>
 					<li>
-						<b>{$t('about.languageHeader')}:</b>
-						{data.user.languageHeader ?? $t('about.unknown')}
+						<b>{$t('about.browser')}:</b>
+						{data.user.browser ?? $t('about.unknown')}
+						{data.user.browserVersion ?? ''}
 					</li>
-					<li><b>{$t('about.colorScheme')}:</b> {data.user.colorScheme ?? $t('about.unknown')}</li>
+					{#if data.user.browserFullVersion}
+						<li>
+							<b>{$t('about.browserFullVersion')}:</b> <code>{data.user.browserFullVersion}</code>
+						</li>
+					{/if}
 					<li>
-						<b>{$t('about.viewportSize')}:</b>
-						{data.user.viewportW
-							? `${data.user.viewportW}x${data.user.viewportH}`
+						<b>{$t('about.os')}:</b>
+						{data.user.os ?? $t('about.unknown')}
+						{data.user.osVersion ?? ''}
+					</li>
+					{#if data.user.osPlatformVersion}
+						<li><b>{$t('about.osPlatformVersion')}:</b> {data.user.osPlatformVersion}</li>
+					{/if}
+					<li>
+						<b>{$t('about.device')}:</b>
+						{data.user.deviceVendor ?? ''}
+						{data.user.deviceModel ?? ''} ({data.user.deviceType ?? $t('about.desktop')})
+					</li>
+					{#if data.user.cpuArch}
+						<li><b>{$t('about.cpuArch')}:</b> {data.user.cpuArch}</li>
+					{/if}
+					<li><b>{$t('about.cpuCores')}:</b> {data.user.cpuCores ?? $t('about.unknown')}</li>
+					<li>
+						<b>{$t('about.deviceMemory')}:</b>
+						{data.user.deviceMemory != null ? `${data.user.deviceMemory} GB` : $t('about.unknown')}
+					</li>
+					<li>
+						<b>{$t('about.screenSize')}:</b>
+						{data.user.screenW ? `${data.user.screenW}x${data.user.screenH}` : $t('about.unknown')}
+					</li>
+					<li><b>{$t('about.pixelRatio')}:</b> {data.user.dpr ?? $t('about.unknown')}</li>
+					<li>
+						<b>{$t('about.colorDepth')}:</b>
+						{data.user.colorDepth != null ? `${data.user.colorDepth}-bit` : $t('about.unknown')}
+					</li>
+					<li>
+						<b>{$t('about.pointerCoarse')}:</b>
+						{data.user.pointerCoarse == null
+							? $t('about.unknown')
+							: data.user.pointerCoarse
+								? $t('about.yes')
+								: $t('about.no')}
+					</li>
+					<li>
+						<b>{$t('about.hoverNone')}:</b>
+						{data.user.hoverNone == null
+							? $t('about.unknown')
+							: data.user.hoverNone
+								? $t('about.no')
+								: $t('about.yes')}
+					</li>
+					<li>
+						<b>{$t('about.connectionType')}:</b>
+						{data.user.connectionType ?? $t('about.unknown')}
+					</li>
+					<li>
+						<b>{$t('about.connectionEffectiveType')}:</b>
+						{data.user.connectionEffectiveType ?? $t('about.unknown')}
+					</li>
+					<li>
+						<b>{$t('about.connectionDownlink')}:</b>
+						{data.user.connectionDownlink != null
+							? `${data.user.connectionDownlink} Mbps`
 							: $t('about.unknown')}
 					</li>
 				</ul>
 			</section>
 
 			<section class="data-section">
-				<h2>{$t('about.identityMatching')}</h2>
+				<h2>{$t('about.location')}</h2>
 				<ul>
 					<li>
-						<b>{$t('about.identityId')}:</b>
-						{data.user.identityId ? data.user.identityId : $t('about.unknown')}
+						<b>{$t('about.continent')}:</b>
+						{data.user.continent ?? $t('about.unknown')}{data.user.continentCode
+							? ` (${data.user.continentCode})`
+							: ''}
+					</li>
+					<li><b>{$t('about.country')}:</b> {data.user.country ?? $t('about.unknown')}</li>
+					{#if data.user.registeredCountry && data.user.registeredCountry !== data.user.country}
+						<li><b>{$t('about.registeredCountry')}:</b> {data.user.registeredCountry}</li>
+					{/if}
+					<li>
+						<b>{$t('about.euMember')}:</b>
+						{data.user.euMember == null
+							? $t('about.unknown')
+							: data.user.euMember
+								? $t('about.yes')
+								: $t('about.no')}
 					</li>
 					<li>
-						<b>{$t('about.fingerprintHash')}:</b>
-						<code>{data.user.fingerprintHash ?? $t('about.unknown')}</code>
+						<b>{$t('about.region')}:</b>
+						{data.user.region ?? $t('about.unknown')}{data.user.regionCode
+							? ` (${data.user.regionCode})`
+							: ''}
 					</li>
+					<li><b>{$t('about.ipAddress')}:</b> {data.user.ip ?? $t('about.hidden')}</li>
+					<li><b>{$t('about.isp')}:</b> {data.user.isp ?? $t('about.unknown')}</li>
 					<li>
-						<b>{$t('about.matchConfidence')}:</b>
-						{data.user.matchConfidence ?? $t('about.unknown')}
-					</li>
-					<li>
-						<b>{$t('about.matchedSessions')}:</b>
-						{#if data.matchedUsers.length > 0}
-							<ul>
-								{#each data.matchedUsers as match, i (i)}
-									<li>
-										{$t('about.matchedSession', { n: i + 1 })}
-										{#if match.matchConfidence}
-											<span class="confidence confidence--{match.matchConfidence}"
-												>({match.matchConfidence})</span
-											>
-										{/if}
-									</li>
-								{/each}
-							</ul>
-						{:else}
-							{$t('about.unknown')}
-						{/if}
+						<b>{$t('about.asn')}:</b>
+						{data.user.asn != null ? `AS${data.user.asn}` : $t('about.unknown')}
 					</li>
 				</ul>
 			</section>
+		</div>
 
-			{#if data.nearbyDevices.length > 0}
-				<section>
-					<h3>{$t('about.nearbyDevices')}</h3>
-					<p>{$t('about.nearbyDevicesDesc')}</p>
+		<details class="advanced">
+			<summary>{$t('about.advanced')}</summary>
+			<p class="advanced-desc">{$t('about.advancedDesc')}</p>
+			<div class="sections">
+				<section class="data-section">
+					<h2>{$t('about.account')}</h2>
 					<ul>
-						{#each data.nearbyDevices as device, i (i)}
-							{@const days = Math.floor((Date.now() - device.lastSeen.getTime()) / 86_400_000)}
-							<li>
-								{device.deviceType ?? 'Device'} &mdash;
-								{device.os ?? $t('about.unknown')}
-								/ {device.browser ?? $t('about.unknown')} &mdash;
-								{days === 0
-									? $t('about.today')
-									: days === 1
-										? $t('about.yesterday')
-										: `${days} ${$t('about.daysAgo')}`}
-							</li>
-						{/each}
+						<li><b>{$t('about.lastSeen')}:</b> {fmtDateTime(data.user.lastSeen)}</li>
+						<li>
+							<b>{$t('about.lastActiveAt')}:</b>
+							{data.user.lastActiveAt ? fmtDateTime(data.user.lastActiveAt) : $t('about.never')}
+						</li>
+						<li>
+							<b>{$t('about.lastStreakDate')}:</b>
+							{data.user.lastStreakDate ?? $t('about.never')}
+						</li>
+						<li><b>{$t('about.referrer')}:</b> {data.user.referrer ?? $t('about.unknown')}</li>
 					</ul>
 				</section>
-			{/if}
-		</div>
-	</details>
+
+				<section class="data-section">
+					<h2>{$t('about.consent')}</h2>
+					<ul>
+						<li>
+							<b>{$t('about.consentFunctional')}:</b>
+							{data.user.consentFunctional ? $t('about.yes') : $t('about.no')}
+						</li>
+						<li>
+							<b>{$t('about.consentUpdatedAt')}:</b>
+							{data.user.consentUpdatedAt
+								? fmtDateTime(data.user.consentUpdatedAt)
+								: $t('about.never')}
+						</li>
+						<li>
+							<b>{$t('about.consentVersion')}:</b>
+							{data.user.consentVersion ?? $t('about.unknown')}
+						</li>
+					</ul>
+				</section>
+
+				<section class="data-section">
+					<h2>{$t('about.dataLifecycle')}</h2>
+					<ul>
+						<li>
+							<b>{$t('about.dataRetentionExpiresAt')}:</b>
+							{data.user.dataRetentionExpiresAt
+								? fmtDateTime(data.user.dataRetentionExpiresAt)
+								: $t('about.never')}
+						</li>
+					</ul>
+				</section>
+
+				<section class="data-section">
+					<h2>{$t('about.networkEnvironment')}</h2>
+					<ul>
+						<li>
+							<b>{$t('about.languageHeader')}:</b>
+							{data.user.languageHeader ?? $t('about.unknown')}
+						</li>
+						<li>
+							<b>{$t('about.colorScheme')}:</b>
+							{data.user.colorScheme ?? $t('about.unknown')}
+						</li>
+						<li>
+							<b>{$t('about.viewportSize')}:</b>
+							{data.user.viewportW
+								? `${data.user.viewportW}x${data.user.viewportH}`
+								: $t('about.unknown')}
+						</li>
+					</ul>
+				</section>
+
+				<section class="data-section">
+					<h2>{$t('about.identityMatching')}</h2>
+					<ul>
+						<li>
+							<b>{$t('about.identityId')}:</b>
+							{data.user.identityId ? data.user.identityId : $t('about.unknown')}
+						</li>
+						<li>
+							<b>{$t('about.fingerprintHash')}:</b>
+							<code>{data.user.fingerprintHash ?? $t('about.unknown')}</code>
+						</li>
+						<li>
+							<b>{$t('about.matchConfidence')}:</b>
+							{data.user.matchConfidence ?? $t('about.unknown')}
+						</li>
+						<li>
+							<b>{$t('about.matchedSessions')}:</b>
+							{#if data.matchedUsers.length > 0}
+								<ul>
+									{#each data.matchedUsers as match, i (i)}
+										<li>
+											{$t('about.matchedSession', { n: i + 1 })}
+											{#if match.matchConfidence}
+												<span class="confidence confidence--{match.matchConfidence}"
+													>({match.matchConfidence})</span
+												>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+							{:else}
+								{$t('about.unknown')}
+							{/if}
+						</li>
+					</ul>
+				</section>
+
+				{#if data.nearbyDevices.length > 0}
+					<section>
+						<h3>{$t('about.nearbyDevices')}</h3>
+						<p>{$t('about.nearbyDevicesDesc')}</p>
+						<ul>
+							{#each data.nearbyDevices as device, i (i)}
+								{@const days = Math.floor((Date.now() - device.lastSeen.getTime()) / 86_400_000)}
+								<li>
+									{device.deviceType ?? 'Device'} &mdash;
+									{device.os ?? $t('about.unknown')}
+									/ {device.browser ?? $t('about.unknown')} &mdash;
+									{days === 0
+										? $t('about.today')
+										: days === 1
+											? $t('about.yesterday')
+											: `${days} ${$t('about.daysAgo')}`}
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+			</div>
+		</details>
+	{/if}
 </div>
 
 <style>

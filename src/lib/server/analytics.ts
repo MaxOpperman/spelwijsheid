@@ -158,26 +158,6 @@ export function parseClientHints(headers: Headers): ClientHints {
 	};
 }
 
-/**
- * Extract the client IP from request headers, honouring a reverse proxy.
- * `getClientAddress` is passed in from the SvelteKit request event.
- */
-export function getClientIp(headers: Headers, getClientAddress: () => string): string | null {
-	const forwarded = headers.get('x-forwarded-for');
-	if (forwarded) {
-		// First entry is the original client.
-		const first = forwarded.split(',')[0]?.trim();
-		if (first) return first;
-	}
-	const realIp = headers.get('x-real-ip');
-	if (realIp) return realIp.trim();
-	try {
-		return getClientAddress();
-	} catch {
-		return null;
-	}
-}
-
 let geoReader: Reader<CityResponse> | null = null;
 let geoLoadAttempted = false;
 

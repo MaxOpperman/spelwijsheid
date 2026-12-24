@@ -6,10 +6,13 @@ declare global {
 	namespace App {
 		// interface Error {}
 		interface Locals {
-			/** The persistent UUID identifying this visitor (from the `uid` cookie). */
+			/**
+			 * The UUID of this visitor. Without a user in the database it is a new or an
+			 * unknown UUID. Thus, it selects no data. Use `ensureUser()` before a write.
+			 */
 			uid: string;
-			/** The current user's server-side record. */
-			user: User;
+			/** The record of this visitor. It is absent if the app stores no data of the visitor. */
+			user?: User;
 		}
 		// interface PageData {}
 		// interface PageState {}

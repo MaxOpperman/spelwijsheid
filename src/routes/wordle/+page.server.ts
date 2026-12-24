@@ -1,4 +1,4 @@
-import { fail, type Cookies } from '@sveltejs/kit';
+import { fail, type RequestEvent } from '@sveltejs/kit';
 import { Game, MAX_GUESSES } from './game.ts';
 import { wordleSchema } from './state.ts';
 import { getWordleStats } from './stats.server.ts';
@@ -13,7 +13,15 @@ import {
 	writeState,
 	type Transaction
 } from '$lib/server/games/store';
-import { getLocale, getWordGameKey, getWordLength, type WordLength } from '$lib/server/word-games';
+import { readForm } from '$lib/server/request-body';
+import { ensureUser } from '$lib/server/visitor';
+import {
+	getLocale,
+	getWordGameKey,
+	getWordLength,
+	parseWordLength,
+	type WordLength
+} from '$lib/server/word-games';
 
 const WORD_LENGTHS: WordLength[] = [4, 5, 6, 7];
 
@@ -33,8 +41,9 @@ function getWordList(locale: string, wordLength: WordLength): string[] {
 }
 
 /** Get the variant of the game that the player selected, and its saved state. */
-function getVariant(cookies: Cookies, locals: App.Locals) {
-	const locale = locals.user?.locale ?? getLocale(cookies);
+function getVariant(event: Pick<RequestEvent, 'cookies' | 'locals'>) {
+	const { cookies, locals } = event;
+	const locale = getLocale(cookies, locals.user?.locale);
 	const wordLength = getWordLength(cookies, 'wordle-length');
 	const wordList = getWordList(locale, wordLength);
 	const key = getWordGameKey(locale, wordLength);
@@ -49,8 +58,9 @@ function getVariant(cookies: Cookies, locals: App.Locals) {
 			const state = saved.status === 'valid' ? saved.state : undefined;
 			return new Game(state, wordList, wordLength);
 		},
-		writeGame: (tx: Transaction, game: Game) =>
-			writeState(tx, locals.uid, schema, game.toState(), key)
+		/** Save the game. The first save of a new visitor also adds the user. */
+		writeGame: async (tx: Transaction, game: Game) =>
+			writeState(tx, await ensureUser(event, tx), schema, game.toState(), key)
 	};
 }
 
@@ -65,8 +75,9 @@ async function recordGame(tx: Transaction, uid: string, key: string, game: Game)
 	});
 }
 
-export const load = (async ({ cookies, locals }) => {
-	const { wordLength, key, readGame } = getVariant(cookies, locals);
+export const load = (async (event) => {
+	const { locals } = event;
+	const { wordLength, key, readGame } = getVariant(event);
 	const game = await playerTransaction(locals.uid, readGame);
 
 	return {
@@ -80,9 +91,10 @@ export const load = (async ({ cookies, locals }) => {
 }) satisfies PageServerLoad;
 
 export const actions = {
-	update: async ({ request, cookies, locals }) => {
-		const { readGame, writeGame } = getVariant(cookies, locals);
-		const keyPress = (await request.formData()).get('key');
+	update: async (event) => {
+		const { locals } = event;
+		const { readGame, writeGame } = getVariant(event);
+		const keyPress = (await readForm(event.request)).get('key');
 
 		return playerTransaction(locals.uid, async (tx) => {
 			const game = await readGame(tx);
@@ -94,9 +106,10 @@ export const actions = {
 		});
 	},
 
-	enter: async ({ request, cookies, locals }) => {
-		const { key, readGame, writeGame } = getVariant(cookies, locals);
-		const guess = (await request.formData()).getAll('guess').join('');
+	enter: async (event) => {
+		const { locals } = event;
+		const { key, readGame, writeGame } = getVariant(event);
+		const guess = (await readForm(event.request)).getAll('guess').join('');
 
 		return playerTransaction(locals.uid, async (tx) => {
 			const game = await readGame(tx);
@@ -107,8 +120,9 @@ export const actions = {
 		});
 	},
 
-	restart: async ({ cookies, locals }) => {
-		const { key, readGame } = getVariant(cookies, locals);
+	restart: async (event) => {
+		const { locals } = event;
+		const { key, readGame } = getVariant(event);
 
 		await playerTransaction(locals.uid, async (tx) => {
 			const game = await readGame(tx);
@@ -120,8 +134,8 @@ export const actions = {
 	},
 
 	changeLength: async ({ request, cookies }) => {
-		const data = await request.formData();
-		const newLength = data.get('length');
+		const newLength = parseWordLength((await readForm(request)).get('length'));
+		if (!newLength) return fail(400, { badLength: true });
 		cookies.set('wordle-length', String(newLength), { path: '/' });
 	}
 } satisfies Actions;

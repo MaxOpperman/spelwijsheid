@@ -1,4 +1,4 @@
-import { fail, type Cookies } from '@sveltejs/kit';
+import { fail, type RequestEvent } from '@sveltejs/kit';
 import { ImpossibleGame } from './game.ts';
 import { impossibleSchema } from './state.ts';
 import { getImpossibleStats } from './stats.server.ts';
@@ -12,7 +12,9 @@ import {
 	writeState,
 	type Transaction
 } from '$lib/server/games/store';
-import { getWordLength } from '$lib/server/word-games';
+import { readForm } from '$lib/server/request-body';
+import { ensureUser } from '$lib/server/visitor';
+import { getWordLength, parseWordLength } from '$lib/server/word-games';
 
 const wordLists = {
 	4: getWordleWords({
@@ -42,7 +44,8 @@ const wordLists = {
 };
 
 /** Get the variant of the game that the player selected, and its saved state. */
-function getVariant(cookies: Cookies, locals: App.Locals) {
+function getVariant(event: Pick<RequestEvent, 'cookies' | 'locals'>) {
+	const { cookies, locals } = event;
 	const wordLength = getWordLength(cookies, 'wordle-impossible-length');
 	const wordList = wordLists[wordLength];
 	const key = String(wordLength);
@@ -60,13 +63,15 @@ function getVariant(cookies: Cookies, locals: App.Locals) {
 			}
 			return new ImpossibleGame(undefined, wordList, wordLength);
 		},
-		writeGame: (tx: Transaction, game: ImpossibleGame) =>
-			writeState(tx, locals.uid, schema, game.toState(), key)
+		/** Save the game. The first save of a new visitor also adds the user. */
+		writeGame: async (tx: Transaction, game: ImpossibleGame) =>
+			writeState(tx, await ensureUser(event, tx), schema, game.toState(), key)
 	};
 }
 
-export const load = (async ({ cookies, locals }) => {
-	const { wordLength, key, readGame } = getVariant(cookies, locals);
+export const load = (async (event) => {
+	const { locals } = event;
+	const { wordLength, key, readGame } = getVariant(event);
 	const game = await playerTransaction(locals.uid, readGame);
 
 	return {
@@ -81,9 +86,10 @@ export const load = (async ({ cookies, locals }) => {
 }) satisfies PageServerLoad;
 
 export const actions = {
-	enter: async ({ request, cookies, locals }) => {
-		const { key, readGame, writeGame } = getVariant(cookies, locals);
-		const guess = (await request.formData()).getAll('guess').join('');
+	enter: async (event) => {
+		const { locals } = event;
+		const { key, readGame, writeGame } = getVariant(event);
+		const guess = (await readForm(event.request)).getAll('guess').join('');
 
 		return playerTransaction(locals.uid, async (tx) => {
 			const game = await readGame(tx);
@@ -104,8 +110,9 @@ export const actions = {
 		});
 	},
 
-	restart: async ({ cookies, locals }) => {
-		const { key } = getVariant(cookies, locals);
+	restart: async (event) => {
+		const { locals } = event;
+		const { key } = getVariant(event);
 
 		// The result of a won game is already stored. An unfinished game has no result.
 		await playerTransaction(locals.uid, (tx) =>
@@ -114,8 +121,8 @@ export const actions = {
 	},
 
 	changeLength: async ({ request, cookies }) => {
-		const data = await request.formData();
-		const newLength = data.get('length');
+		const newLength = parseWordLength((await readForm(request)).get('length'));
+		if (!newLength) return fail(400, { badLength: true });
 		cookies.set('wordle-impossible-length', String(newLength), { path: '/' });
 	}
 } satisfies Actions;

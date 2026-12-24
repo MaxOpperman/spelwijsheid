@@ -14,6 +14,11 @@ export const LOCALES: { value: Locale; countryCode: string; label: string }[] = 
 	{ value: Locale.NL_NL, countryCode: 'nl', label: 'Nederlands' }
 ];
 
+/** Check that a value from a request or a cookie is a supported locale. */
+export function isLocale(value: unknown): value is Locale {
+	return LOCALES.some((locale) => locale.value === value);
+}
+
 const stored = browser ? (localStorage.getItem('locale') as Locale | null) : null;
 const initial: Locale = stored ?? Locale.EN_US;
 

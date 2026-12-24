@@ -15,10 +15,20 @@ export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export interface StateSchema<S extends object> {
 	game: string;
 	version: number;
+	/** All permitted variants. They limit the number of states that one user can have. */
+	keys: readonly string[];
+	/** The largest state as JSON. A request body for this game has the same limit. */
+	maxBytes: number;
 	/** Check a state of the current version. The result is null if it is not valid. */
 	parse(value: Fields): S | null;
 	/** Convert a state without a version. The result is null if it is not readable. */
 	parseOld(value: unknown): S | null;
+}
+
+/** Check a new state and its size. The result is null if it is not valid. */
+export function parseState<S extends object>(schema: StateSchema<S>, value: Fields): S | null {
+	const state = schema.parse(value);
+	return state && Buffer.byteLength(JSON.stringify(state)) <= schema.maxBytes ? state : null;
 }
 
 export type SavedState<S> =
@@ -87,8 +97,9 @@ export async function writeState<S extends object>(
 	state: S,
 	key = ''
 ): Promise<void> {
-	const parsed = schema.parse({ ...state } as Fields);
-	if (!parsed) throw new Error(`The new state of ${schema.game} is not valid.`);
+	const parsed = parseState(schema, { ...state } as Fields);
+	if (!parsed || !schema.keys.includes(key))
+		throw new Error(`The new state of ${schema.game} is not valid.`);
 
 	const change = { state: { version: schema.version, ...parsed }, updatedAt: new Date() };
 	await tx

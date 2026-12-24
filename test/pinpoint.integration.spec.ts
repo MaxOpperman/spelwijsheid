@@ -7,12 +7,14 @@ import { createDbProxy } from './helpers/db-mock';
 const { dbProxy, setReal } = createDbProxy();
 vi.mock('$lib/server/db', () => ({ db: dbProxy }));
 vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
-vi.mock('$env/dynamic/private', () => ({ env: {} }));
+const { env } = vi.hoisted(() => ({ env: {} as Record<string, string | undefined> }));
+vi.mock('$env/dynamic/private', () => ({ env }));
 vi.mock('$app/environment', () => ({ browser: false }));
 vi.mock('$app/paths', () => ({ base: '' }));
 
 const page = await import('../src/routes/pinpoint/+page.server');
 const { forgetPlayer } = await import('../src/routes/pinpoint/logic');
+const { FAILURE_LIFETIME_MS } = await import('../src/routes/pinpoint/generation');
 const { deleteUser } = await import('../src/lib/server/data-lifecycle');
 const { PINPOINT_LIFETIME_MS } = await import('../src/lib/server/session');
 
@@ -21,8 +23,12 @@ const PUZZLE = { word: 'mushroom', clues: ['Enoki', 'Oyster', 'Shiitake', 'Butto
 let client: PGlite;
 let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
 let uid: string;
+let locals: App.Locals;
+let cookies: Map<string, string>;
 /** Send the answer of the AI service. The test controls when the generation ends. */
 let answerAi: (response: Response) => void;
+/** The answers of all requests to the AI service, in order. */
+let answers: ((response: Response) => void)[];
 
 const aiResponse = () =>
 	new Response(JSON.stringify({ message: { content: JSON.stringify(PUZZLE) } }));
@@ -38,13 +44,24 @@ afterAll(async () => {
 
 beforeEach(async () => {
 	await client.exec('TRUNCATE TABLE users CASCADE;');
-	[{ id: uid }] = await db.insert(users).values({}).returning();
+	const [user] = await db.insert(users).values({}).returning();
+	uid = user.id;
+	locals = { uid, user };
+	cookies = new Map();
+	Object.assign(env, { PINPOINT_MAX_CONCURRENT: undefined, PINPOINT_MAX_QUEUE: undefined });
 	for (const method of ['info', 'warn', 'error'] as const) {
 		vi.spyOn(console, method).mockImplementation(() => {});
 	}
+	answers = [];
 	vi.stubGlobal(
 		'fetch',
-		vi.fn(() => new Promise<Response>((resolve) => (answerAi = resolve)))
+		vi.fn(
+			() =>
+				new Promise<Response>((resolve) => {
+					answerAi = resolve;
+					answers.push(resolve);
+				})
+		)
 	);
 });
 
@@ -57,8 +74,11 @@ function makeEvent(fields: Record<string, string> = {}) {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.append(name, value);
 	return {
-		locals: { uid },
-		cookies: { get: () => undefined },
+		locals,
+		cookies: {
+			get: (name: string) => cookies.get(name),
+			set: (name: string, value: string) => cookies.set(name, value)
+		},
 		depends: () => {},
 		request: new Request('http://localhost/', { method: 'POST', body })
 	} as never;
@@ -122,8 +142,10 @@ describe('Pinpoint game', () => {
 	});
 
 	it('ignores a guess without a game or without a text', async () => {
-		await guess('tree');
-		await page.actions.guess(makeEvent());
+		expect(await guess('tree')).toBeUndefined();
+		for (const reply of [await guess('x'.repeat(101)), await page.actions.guess(makeEvent())]) {
+			expect(reply).toMatchObject({ status: 400 });
+		}
 		expect(await load()).toMatchObject({ started: false });
 	});
 
@@ -135,6 +157,31 @@ describe('Pinpoint game', () => {
 		expect(await load()).toMatchObject({ generating: true, generationFailed: false });
 		answerAi(aiResponse());
 		await vi.waitFor(async () => expect(await load()).toMatchObject({ started: true }));
+	});
+
+	it('writes the cause of a failure to the log without its text', async () => {
+		const log = vi.mocked(console.error);
+		vi.stubGlobal('fetch', async () => {
+			throw new TypeError('secret', {
+				cause: Object.assign(new Error('x'), { code: 'ECONNRESET' })
+			});
+		});
+		await page.actions.startGame(makeEvent());
+		await vi.waitFor(async () => expect(await load()).toMatchObject({ generationFailed: true }));
+		expect(log.mock.calls.join()).toContain('TypeError cause=(Error code=ECONNRESET)');
+		expect(log.mock.calls.join()).not.toContain('secret');
+
+		// The parser puts a part of the reply in its message.
+		log.mockClear();
+		const reply = JSON.stringify({ message: { content: '{"word": secret}' } });
+		const send = vi.fn(async () => new Response(reply));
+		vi.stubGlobal('fetch', send);
+		await page.actions.startGame(makeEvent());
+		await vi.waitFor(() => expect(log).toHaveBeenCalledTimes(3));
+		await vi.waitFor(async () => expect(await load()).toMatchObject({ generationFailed: true }));
+		expect(send).toHaveBeenCalledTimes(3);
+		expect(log.mock.calls.join()).toContain('AI returned malformed JSON cause=(SyntaxError)');
+		expect(log.mock.calls.join()).not.toContain('secret');
 	});
 
 	it.each([
@@ -188,6 +235,86 @@ describe('end of a Pinpoint game', () => {
 		answerAi(new Response('', { status: 500 }));
 		await vi.waitFor(() => expect(console.info).toHaveBeenCalledTimes(2));
 		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(await load()).toMatchObject({ generationFailed: false });
+	});
+});
+
+describe('Pinpoint queue', () => {
+	const FAILURE = () => new Response('', { status: 500 });
+
+	/** Start a game as a new visitor. */
+	async function startAsNewVisitor() {
+		locals = { uid: crypto.randomUUID() };
+		cookies = new Map();
+		const visitor = { locals, cookies };
+		return { ...visitor, reply: await page.actions.startGame(makeEvent()) };
+	}
+	const countUsers = async () => (await db.select().from(users)).length;
+
+	it('limits the AI requests, and then starts the generations that wait', async () => {
+		Object.assign(env, { PINPOINT_MAX_CONCURRENT: '2', PINPOINT_MAX_QUEUE: '3' });
+		const visitors = [];
+		for (let i = 0; i < 5; i += 1) visitors.push(await startAsNewVisitor());
+		expect(visitors.map(({ reply }) => reply)).toEqual(Array(5).fill(undefined));
+		expect(visitors.every((visitor) => visitor.cookies.get('uid') === visitor.locals.uid)).toBe(
+			true
+		);
+		expect(fetch).toHaveBeenCalledTimes(2);
+
+		// The queue is full. The visitor gets a message, and no user and no cookie.
+		const usersBefore = await countUsers();
+		const rejected = await startAsNewVisitor();
+		expect(rejected.reply).toMatchObject({ status: 503, data: { queueFull: true } });
+		expect(rejected.cookies.size).toBe(0);
+		expect(await countUsers()).toBe(usersBefore);
+
+		// A visitor in the queue can ask again, and keeps the same place.
+		locals = visitors[4].locals;
+		expect(await page.actions.newGame(makeEvent())).toBeUndefined();
+		expect(await load()).toMatchObject({ generating: true });
+
+		// A visitor who stops leaves the queue.
+		locals = visitors[2].locals;
+		await page.actions.pausePlaying(makeEvent());
+
+		for (let done = 0; done < 4; done += 1) {
+			await vi.waitFor(() => expect(answers.length).toBeGreaterThan(done));
+			expect(answers.length - done).toBeLessThanOrEqual(2);
+			answers[done](done % 2 ? FAILURE() : aiResponse());
+		}
+		const results = [];
+		for (const visitor of visitors) {
+			locals = visitor.locals;
+			await vi.waitFor(async () => expect(await load()).toMatchObject({ generating: false }));
+			const { started, generationFailed } = await load();
+			results.push(started ? 'started' : generationFailed ? 'failed' : 'none');
+		}
+		expect(results).toEqual(['started', 'failed', 'none', 'started', 'failed']);
+		expect(fetch).toHaveBeenCalledTimes(4);
+	});
+
+	it('uses the default limits for invalid values', async () => {
+		Object.assign(env, { PINPOINT_MAX_CONCURRENT: '0', PINPOINT_MAX_QUEUE: '-1' });
+		for (let i = 0; i < 12; i += 1) expect((await startAsNewVisitor()).reply).toBeUndefined();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect((await startAsNewVisitor()).reply).toMatchObject({ status: 503 });
+		for (let done = 0; done < 12; done += 1) {
+			await vi.waitFor(() => expect(answers.length).toBeGreaterThan(done));
+			answers[done](FAILURE());
+		}
+	});
+
+	it('forgets a failure after some time', async () => {
+		await page.actions.startGame(makeEvent());
+		answerAi(FAILURE());
+		await vi.waitFor(async () => expect(await load()).toMatchObject({ generationFailed: true }));
+		const failed = locals;
+
+		vi.spyOn(Date, 'now').mockReturnValue(Date.now() + FAILURE_LIFETIME_MS + 1000);
+		await startAsNewVisitor();
+		answerAi(FAILURE());
+		await vi.waitFor(async () => expect(await load()).toMatchObject({ generationFailed: true }));
+		locals = failed;
 		expect(await load()).toMatchObject({ generationFailed: false });
 	});
 });

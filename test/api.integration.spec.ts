@@ -12,6 +12,8 @@ vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
 // analytics.ts (pulled in transitively) imports the SvelteKit `$env` virtual
 // module, which has no resolver in the plain node test environment.
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
+vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/paths', () => ({ base: '' }));
 
 const store = await import('../src/lib/server/user');
 const { setConsent } = await import('../src/lib/server/data-lifecycle');
@@ -26,6 +28,7 @@ let client: PGlite;
 interface EventOpts {
 	uid: string;
 	user?: unknown;
+	cookies?: Record<string, string>;
 	body?: unknown;
 	url?: string;
 	cookieSet?: (name: string, value: string, opts: unknown) => void;
@@ -33,9 +36,16 @@ interface EventOpts {
 function makeEvent(opts: EventOpts) {
 	return {
 		locals: { uid: opts.uid, user: opts.user },
-		request: { json: async () => opts.body },
+		request: new Request('http://localhost/', {
+			method: 'POST',
+			body: typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)
+		}),
 		url: new URL(opts.url ?? 'http://localhost/'),
-		cookies: { set: opts.cookieSet ?? (() => {}), get: () => undefined, delete: () => {} }
+		cookies: {
+			set: opts.cookieSet ?? (() => {}),
+			get: (name: string) => opts.cookies?.[name],
+			delete: () => {}
+		}
 	} as never;
 }
 
@@ -87,6 +97,9 @@ describe('POST /api/preferences', () => {
 		expect(await res.json()).toEqual({ ok: true });
 		expect(cookieArgs).toEqual(['theme', 'dark']);
 		expect((await store.getOrCreateUser(user.id)).darkMode).toBe(true);
+		const cookieSet = (name: string, value: string) => (cookieArgs = [name, value]);
+		await preferences.POST(makeEvent({ uid: user.id, body: { darkMode: false }, cookieSet }));
+		expect(cookieArgs).toEqual(['theme', 'light']);
 	});
 
 	it('persists locale', async () => {
@@ -117,11 +130,13 @@ describe('POST /api/preferences', () => {
 });
 
 describe('GET /api/session', () => {
-	it('reflects undecided consent for a fresh user', async () => {
+	it.each([true, false])('reflects undecided consent (known: %s)', async (known) => {
 		const user = await store.getOrCreateUser(undefined);
-		const res = await session.GET(makeEvent({ uid: user.id, user }));
+		const event = makeEvent({ uid: user.id, user: known ? user : undefined });
+		const res = await session.GET(event);
 		expect(await res.json()).toEqual({
-			darkMode: false,
+			known,
+			darkMode: null,
 			locale: null,
 			timezone: null,
 			reducedMotion: false,
@@ -132,6 +147,17 @@ describe('GET /api/session', () => {
 			consentFunctional: false,
 			consentAnalytics: false
 		});
+	});
+
+	it('returns the theme only if the visitor selected one', async () => {
+		const user = await store.getOrCreateUser(undefined);
+		const themeOf = async (darkMode: boolean, cookies = {}) => {
+			const event = makeEvent({ uid: user.id, user: { ...user, darkMode }, cookies });
+			return (await (await session.GET(event)).json()).darkMode;
+		};
+		expect(await themeOf(false)).toBeNull();
+		expect(await themeOf(false, { theme: 'light' })).toBe(false);
+		expect(await themeOf(true)).toBe(true);
 	});
 
 	it('reflects a decided consent state', async () => {
@@ -221,19 +247,71 @@ describe('POST /api/device', () => {
 		expect(saved.connectionDownlink).toBe(10.5);
 	});
 
-	it('ignores non-boolean values for pointerCoarse and hoverNone', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await setConsent(user.id, { functional: true, analytics: true });
-		const consented = await store.getOrCreateUser(user.id);
-		await device.POST(
-			makeEvent({
-				uid: user.id,
-				user: consented,
-				body: { pointerCoarse: 'yes', hoverNone: 1 }
-			})
-		);
-		const saved = await store.getOrCreateUser(user.id);
-		expect(saved.pointerCoarse).toBeNull();
-		expect(saved.hoverNone).toBeNull();
+	it('stores nothing if one signal is not valid', async () => {
+		const { id } = await store.getOrCreateUser(undefined);
+		await setConsent(id, { functional: true, analytics: true });
+		const user = await store.getOrCreateUser(id);
+		for (const body of [
+			null,
+			'not json',
+			[],
+			{ screenW: 1e12 },
+			{ screenW: '100' },
+			{ screenW: 100, pointerCoarse: 'yes' },
+			{ screenW: 100, colorScheme: 'x'.repeat(100) },
+			{ screenW: 100, connectionType: 5 },
+			{ screenW: 100, extra: 'x'.repeat(5000) }
+		]) {
+			expect((await device.POST(makeEvent({ uid: id, user, body }))).status).toBe(400);
+		}
+		expect((await store.getOrCreateUser(id)).screenW).toBeNull();
+		const sparse = { screenW: null, connectionType: null, connectionDownlink: 0 };
+		expect((await device.POST(makeEvent({ uid: id, user, body: sparse }))).status).toBe(200);
+	});
+});
+
+describe('invalid input', () => {
+	it.each([
+		['preferences', preferences, null],
+		['preferences', preferences, 'not json'],
+		['preferences', preferences, []],
+		['preferences', preferences, {}],
+		['preferences', preferences, { other: 1 }],
+		['preferences', preferences, { darkMode: true, soundEnabled: 'no' }],
+		['preferences', preferences, { darkMode: true, locale: 'xx-XX' }],
+		['preferences', preferences, { darkMode: true, timezone: 'Not/AZone' }],
+		['preferences', preferences, { darkMode: true, timezone: '' }],
+		['preferences', preferences, { darkMode: true, timezone: 'x'.repeat(65) }],
+		['preferences', preferences, { darkMode: true, timezone: 5 }],
+		['preferences', preferences, { darkMode: true, extra: 'x'.repeat(5000) }],
+		['consent', consent, null],
+		['consent', consent, 'not json'],
+		['consent', consent, { analytics: 'yes' }],
+		['consent', consent, { functional: 1, analytics: true }],
+		['consent', consent, { analytics: true, extra: 'x'.repeat(5000) }]
+	])('of the route %s gets 400 and stores nothing (%#)', async (_name, route, body) => {
+		const set = vi.fn();
+		const event = makeEvent({ uid: crypto.randomUUID(), body, cookieSet: set });
+		expect((await route.POST(event)).status).toBe(400);
+		expect((await client.query('SELECT id FROM users')).rows).toEqual([]);
+		expect(set).not.toHaveBeenCalled();
+	});
+
+	it('of a visitor without a user gets no device data', async () => {
+		const event = makeEvent({ uid: crypto.randomUUID(), body: { screenW: 1 } });
+		expect(await (await device.POST(event)).json()).toEqual({ ok: false, reason: 'no-consent' });
+	});
+});
+
+describe('a valid write of a visitor without a user', () => {
+	it.each([
+		['consent', consent, { analytics: false }],
+		['preferences', preferences, { locale: 'nl-NL' }]
+	])('of the route %s adds the user and the cookie', async (_name, route, body) => {
+		const uid = crypto.randomUUID();
+		const set = vi.fn();
+		expect((await route.POST(makeEvent({ uid, body, cookieSet: set }))).status).toBe(200);
+		expect((await client.query('SELECT id FROM users')).rows).toEqual([{ id: uid }]);
+		expect(set).toHaveBeenCalledWith('uid', uid, expect.objectContaining({ httpOnly: true }));
 	});
 });

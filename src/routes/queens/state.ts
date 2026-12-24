@@ -43,6 +43,11 @@ export function parseBoard(value: unknown): SavedBoard | null {
 	return { size, regions, cells, moves };
 }
 
+/** Check if the player put a cross or a queen on the board. */
+export function hasMarks(board: SavedBoard): boolean {
+	return board.cells.some((row) => /[xq]/.test(row));
+}
+
 /**
  * Check that the board obeys all rules: one queen in each row, column, and
  * region, and no diagonally adjacent queens.
@@ -100,6 +105,8 @@ function parseOld(value: unknown): QueensState | null {
 export const queensSchema: StateSchema<QueensState> = {
 	game: 'queens',
 	version: 1,
+	keys: [''],
+	maxBytes: 4 * 1024,
 	parse,
 	parseOld
 };
