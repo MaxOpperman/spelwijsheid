@@ -175,6 +175,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'wordle.playAgain': 'play again?',
 		'wordle.enter': 'enter',
 		'wordle.back': 'back',
+		'wordle.row': 'Row {n}',
+		'wordle.letterCorrect': 'correct',
+		'wordle.letterPresent': 'present',
+		'wordle.letterAbsent': 'absent',
+		'wordle.letterEmpty': 'empty',
 
 		// Wordle StatsPanel
 		'wordle.stats': 'Statistics',
@@ -470,6 +475,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'wordle.playAgain': 'play again?',
 		'wordle.enter': 'enter',
 		'wordle.back': 'back',
+		'wordle.row': 'Row {n}',
+		'wordle.letterCorrect': 'correct',
+		'wordle.letterPresent': 'present',
+		'wordle.letterAbsent': 'absent',
+		'wordle.letterEmpty': 'empty',
 
 		// Wordle StatsPanel
 		'wordle.stats': 'Statistics',
@@ -767,6 +777,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'wordle.playAgain': 'opnieuw spelen?',
 		'wordle.enter': 'enter',
 		'wordle.back': 'terug',
+		'wordle.row': 'Rij {n}',
+		'wordle.letterCorrect': 'correct',
+		'wordle.letterPresent': 'aanwezig',
+		'wordle.letterAbsent': 'afwezig',
+		'wordle.letterEmpty': 'leeg',
 
 		// Wordle StatsPanel
 		'wordle.stats': 'Statistieken',
