@@ -13,20 +13,22 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Docker CLI (to control host Docker via mounted socket)
+# Install Docker CLI (the deploy command controls host Docker via mounted socket)
 RUN curl -fsSL https://get.docker.com -o get-docker.sh && \
     sh get-docker.sh && \
     rm get-docker.sh
 
-# Create docker group with GID from environment variable
-ARG DOCKER_GID
-RUN groupadd -g ${DOCKER_GID} docker || true
+# Create a user for the runner. Do not add it to the sudo group or the docker group.
+RUN useradd -m -s /bin/bash runner
 
-# Create a user for the runner
-RUN useradd -m -s /bin/bash runner && \
-    usermod -aG sudo runner && \
-    usermod -aG docker runner && \
-    echo "runner ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
+# Install the deploy command and its Compose file. Only root can change them.
+COPY docker-compose.yml /etc/spelwijsheid/docker-compose.yml
+COPY runner/deploy.sh /usr/local/sbin/spelwijsheid-deploy
+COPY runner/sudoers /etc/sudoers.d/spelwijsheid-deploy
+RUN chmod 0755 /etc/spelwijsheid /usr/local/sbin/spelwijsheid-deploy && \
+    chmod 0644 /etc/spelwijsheid/docker-compose.yml && \
+    chmod 0440 /etc/sudoers.d/spelwijsheid-deploy && \
+    visudo -c
 
 # Set working directory
 WORKDIR /home/runner
@@ -44,7 +46,7 @@ RUN curl -o actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz -L \
 USER runner
 
 # Copy entrypoint script
-COPY --chown=runner:runner entrypoint.sh /home/runner/entrypoint.sh
+COPY --chown=runner:runner runner/entrypoint.sh /home/runner/entrypoint.sh
 RUN chmod +x /home/runner/entrypoint.sh
 
 ENTRYPOINT ["/home/runner/entrypoint.sh"]
