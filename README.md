@@ -46,7 +46,7 @@ Player progress, preferences and statistics are persisted **server-side in Postg
 
 - **Consent-first analytics** — a cookie-consent banner is shown to new visitors. Only functional storage is enabled by default: preferences, game progress, results and play streaks. Optional analytics are stored only after the visitor opts in: visits, referrer, IP address, internet provider, country, region, and browser and device information. The single list of analytics fields is `ANALYTICS_FIELDS` in `src/lib/server/analytics-fields.ts`. Each analytics write checks the consent in its own SQL statement.
 - **Withdrawal and deletion** — on `/about/you`, a visitor can change the consent at any time. Withdrawal deletes all analytics data immediately. A visitor can also delete the user row, game states, results and session.
-- **Retention** — the server deletes analytics data 365 days after the consent decision. The consent then ends, and the banner asks again. The server also deletes a user that has no analytics consent, no saved game and no result after 30 days without a visit, and it deletes identities without members. See [Retention task](#retention-task).
+- **Retention** — the server deletes analytics data 365 days after the consent decision. The consent then ends, and the banner asks again. The server also deletes a user that has no analytics consent, no saved game and no result after 30 days without a visit, and it deletes identities without members. It deletes a Pinpoint game after 24 hours. See [Retention task](#retention-task).
 - **No third parties** — the app hosts its fonts, icons and flags. The browser sends no request to a different host.
 - **Cross-device linking** — with analytics consent, instances (different browsers, devices or cookie resets) that look like the same person are heuristically grouped under a shared identity for analytics and to sync preferences. Matching uses a salted device fingerprint (strong) or the same IP plus matching OS/browser/device type (weak); preferences propagate only on strong matches. Withdrawing analytics consent immediately unlinks the instance. In production, the app does not calculate fingerprints if `FINGERPRINT_SALT` is empty or has a public default value. It then logs one warning.
 - **Geolocation** — IP addresses are resolved to a country and a region using MaxMind's [GeoLite2-City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) database. The database is auto-downloaded at container startup by `scripts/download-geoip.js` when MaxMind credentials are provided; without credentials, location fields simply stay empty. The app does not read or store the city, postal code or coordinates.
@@ -308,7 +308,7 @@ To go back, do step 4 again with the earlier password. Do not remove the `db-dat
 The deploy command keeps the last healthy image and the one before it on the host, with the local tags `deployed` and `previous`. The registry keeps the image of each deployed commit. To deploy an earlier commit without a build:
 
 1. Find the full hash of the last good commit in **Actions → Deploy to Self-Hosted Server**.
-2. Compare the `drizzle/` folder of the two commits. A rollback does not undo a database migration. Continue only if the earlier version can operate with the current database schema.
+2. Compare the `drizzle/` folder of the two commits. A rollback does not undo a database migration. Continue only if the earlier version can operate with the current database schema. The versions from before migration `0005` cannot read a game in the current format of `game_states`: Wordle then returns HTTP 500 for a player with a saved game.
 3. Select **Run workflow** on the `main` branch, and enter the hash in `rollback_commit`. The workflow does no checks and no build.
 4. Make sure that the deploy job passes, and that the application operates correctly.
 5. Revert the defective commit on `main`. If you do not, the next push to `main` deploys it again.
@@ -326,7 +326,7 @@ Configure the connection via environment variables (copy `.env.example` to `.env
 | `OLLAMA_API_URL` | `http://localhost:11434` | Base URL of the Ollama API       |
 | `OLLAMA_MODEL`   | `gpt-oss`                | Model name to use for generation |
 
-**Session security** — the AI response (including any secret answer) is never serialised into the browser cookie. Instead, the server creates an in-memory session keyed by a random UUID; only the UUID is written to an `httpOnly` cookie. Sessions expire after 24 hours and are pruned lazily. See `src/routes/pinpoint/game-store.ts`.
+**Session security** — the server stores the generated puzzle in the table `game_states`, so an active game continues after a restart of the server. The browser gets the answer only after the end of the game. A game expires after 24 hours, and the retention task deletes it. The progress of a generation is only in memory: after a restart, the player must start the generation again. See `src/routes/pinpoint/game-store.ts`.
 
 **Fuzzy answer matching** — user input is compared against the correct answer using Levenshtein edit distance. Tolerance scales with answer length (0 for <= 4 chars, 1 for 5-7, 2 for 8+).
 
