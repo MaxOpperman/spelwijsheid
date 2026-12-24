@@ -1,58 +1,16 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n';
-	import 'leaflet/dist/leaflet.css';
+	import PrivacyControls from './PrivacyControls.svelte';
 
-	export let data: PageData;
-	let mapElement: HTMLElement;
+	let { data }: { data: PageData } = $props();
 
 	// Explicit locale + timeZone makes output identical on SSR and client, preventing hydration mismatches.
-	const tz = data.user.timezone ?? 'UTC';
-	const loc = data.user.locale ?? 'en-US';
+	const tz = $derived(data.user.timezone ?? 'UTC');
+	const loc = $derived(data.user.locale ?? 'en-US');
 	const fmtDate = (d: Date | string) => new Date(d).toLocaleDateString(loc, { timeZone: tz });
 	const fmtDateTime = (d: Date | string) =>
 		new Date(d).toLocaleString(loc, { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' });
-
-	onMount(async () => {
-		if (
-			data.user.latitude != null &&
-			data.user.longitude != null &&
-			typeof window !== 'undefined'
-		) {
-			const L = await import('leaflet');
-			const map = L.map(mapElement).setView([data.user.latitude, data.user.longitude], 10);
-
-			L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-				attribution:
-					'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-			}).addTo(map);
-
-			// Configure marker image paths explicitly to avoid bundler path issues.
-			L.Icon.Default.mergeOptions({
-				iconRetinaUrl: '/leaflet/marker-icon-2x.png',
-				iconUrl: '/leaflet/marker-icon.png',
-				shadowUrl: '/leaflet/marker-shadow.png'
-			});
-
-			// Only add a marker, rely on CSS filters or icons if we want dark mode specific markers
-			// Escape user-supplied strings before injecting into popup HTML to prevent XSS.
-			const escHtml = (s: string) =>
-				s
-					.replace(/&/g, '&amp;')
-					.replace(/</g, '&lt;')
-					.replace(/>/g, '&gt;')
-					.replace(/"/g, '&quot;')
-					.replace(/'/g, '&#x27;');
-			const city = escHtml(data.user.city ?? 'Unknown');
-			const region = escHtml(data.user.region ?? '');
-			const country = escHtml(data.user.country ?? '');
-			L.marker([data.user.latitude, data.user.longitude])
-				.addTo(map)
-				.bindPopup(`<b>${city}</b><br>${region}, ${country}`)
-				.openPopup();
-		}
-	});
 </script>
 
 <svelte:head>
@@ -69,6 +27,8 @@
 			<p>{$t('about.consentNote')}</p>
 		</div>
 	{/if}
+
+	<PrivacyControls analytics={data.user.consentAnalytics} />
 
 	<div class="sections">
 		<section class="data-section">
@@ -215,34 +175,15 @@
 						? ` (${data.user.regionCode})`
 						: ''}
 				</li>
-				{#if data.user.subregion}
-					<li><b>{$t('about.subregion')}:</b> {data.user.subregion}</li>
-				{/if}
-				<li><b>{$t('about.city')}:</b> {data.user.city ?? $t('about.unknown')}</li>
-				<li><b>{$t('about.postalCode')}:</b> {data.user.postalCode ?? $t('about.unknown')}</li>
 				<li><b>{$t('about.ipAddress')}:</b> {data.user.ip ?? $t('about.hidden')}</li>
 				<li><b>{$t('about.isp')}:</b> {data.user.isp ?? $t('about.unknown')}</li>
 				<li>
 					<b>{$t('about.asn')}:</b>
 					{data.user.asn != null ? `AS${data.user.asn}` : $t('about.unknown')}
 				</li>
-				<li>
-					<b>{$t('about.accuracyRadius')}:</b>
-					{data.user.accuracyRadius != null
-						? `±${data.user.accuracyRadius} km`
-						: $t('about.unknown')}
-				</li>
-				<li><b>{$t('about.geoTimezone')}:</b> {data.user.geoTimezone ?? $t('about.unknown')}</li>
 			</ul>
 		</section>
 	</div>
-
-	{#if data.user.latitude != null && data.user.longitude != null}
-		<div class="map-container">
-			<h2>{$t('about.map')}</h2>
-			<div bind:this={mapElement} class="map"></div>
-		</div>
-	{/if}
 
 	<details class="advanced">
 		<summary>{$t('about.advanced')}</summary>
@@ -287,10 +228,6 @@
 			<section class="data-section">
 				<h2>{$t('about.dataLifecycle')}</h2>
 				<ul>
-					<li>
-						<b>{$t('about.deletedAt')}:</b>
-						{data.user.deletedAt ? fmtDateTime(data.user.deletedAt) : $t('about.never')}
-					</li>
 					<li>
 						<b>{$t('about.dataRetentionExpiresAt')}:</b>
 						{data.user.dataRetentionExpiresAt
@@ -426,18 +363,6 @@
 	li {
 		margin-bottom: 0.2rem;
 		line-height: 1.5;
-	}
-
-	.map-container {
-		margin-top: 1.25rem;
-	}
-
-	.map {
-		height: 320px;
-		width: 100%;
-		border-radius: 0.5rem;
-		border: 1px solid var(--color-primary-light);
-		z-index: 1; /* Keep leaflet under other overlays like headers */
 	}
 
 	.advanced {

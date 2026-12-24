@@ -57,19 +57,13 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.location': 'Location',
 		'about.country': 'Country',
 		'about.region': 'Region',
-		'about.city': 'City',
 		'about.ipAddress': 'IP Address',
-		'about.map': 'Map',
 		'about.isp': 'Internet Service Provider',
 		'about.asn': 'Autonomous System Number',
 		'about.continent': 'Continent',
 		'about.euMember': 'EU Member',
 		'about.regionCode': 'Region Code',
-		'about.postalCode': 'Postal Code',
-		'about.accuracyRadius': 'Location Accuracy',
-		'about.geoTimezone': 'Timezone (GeoIP)',
 		'about.registeredCountry': 'Registered Country (ISP)',
-		'about.subregion': 'Sub-region',
 		'about.cpuArch': 'CPU Architecture',
 		'about.osPlatformVersion': 'OS Platform Version',
 		'about.browserFullVersion': 'Browser Full Version',
@@ -104,7 +98,6 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.consentUpdatedAt': 'Consent Updated',
 		'about.consentVersion': 'Consent Version',
 		'about.dataLifecycle': 'Data Lifecycle',
-		'about.deletedAt': 'Deletion Date',
 		'about.dataRetentionExpiresAt': 'Data Retention Expires',
 		'about.networkEnvironment': 'Network & Environment',
 		'about.languageHeader': 'Accept-Language Header',
@@ -271,10 +264,26 @@ export const translations: Record<Locale, Record<string, string>> = {
 		// Cookie consent
 		'consent.title': 'Cookies - A quick note on your data',
 		'consent.message':
-			'With your consent we store some basic info about your device and location to improve our games, along with your progress and settings. Choose “Essential only” to skip the analytics parts.',
+			'We always store your progress, streaks and settings. With your consent, we also store data about your visits, browser, device and network (such as IP address, country and region) for 365 days, to improve our games and link your devices. You can change your choice or delete your data on the “About You” page.',
 		'consent.acceptAll': 'Accept all',
 		'consent.essentialOnly': 'Essential only',
-		'consent.analyticsLabel': 'Analytics'
+		'consent.analyticsLabel': 'Analytics',
+
+		// Privacy controls
+		'privacy.title': 'Your Privacy Choices',
+		'privacy.allowed':
+			'You allow analytics. If you withdraw your consent, we delete your analytics data immediately.',
+		'privacy.notAllowed': 'You do not allow analytics. We store only the data that the games need.',
+		'privacy.allow': 'Allow analytics',
+		'privacy.withdraw': 'Withdraw consent',
+		'privacy.delete': 'Delete all my data',
+		'privacy.deleteTitle': 'Delete all your data?',
+		'privacy.deleteWarning':
+			'This deletes your settings, saved games, results, streaks and analytics data. You cannot undo this.',
+		'privacy.deleteConfirm': 'Delete permanently',
+		'privacy.cancel': 'Cancel',
+		'privacy.saved': 'Your choice is saved.',
+		'privacy.error': 'The server did not save the change. Please try again.'
 	},
 
 	'en-GB': {
@@ -331,18 +340,13 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.location': 'Location',
 		'about.country': 'Country',
 		'about.region': 'Region',
-		'about.city': 'City',
 		'about.ipAddress': 'IP Address',
 		'about.isp': 'Internet Service Provider',
 		'about.asn': 'Autonomous System Number',
 		'about.continent': 'Continent',
 		'about.euMember': 'EU Member',
 		'about.regionCode': 'Region Code',
-		'about.postalCode': 'Postal Code',
-		'about.accuracyRadius': 'Location Accuracy',
-		'about.geoTimezone': 'Timezone (GeoIP)',
 		'about.registeredCountry': 'Registered Country (ISP)',
-		'about.subregion': 'Sub-region',
 		'about.cpuArch': 'CPU Architecture',
 		'about.osPlatformVersion': 'OS Platform Version',
 		'about.browserFullVersion': 'Browser Full Version',
@@ -354,7 +358,6 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.connectionType': 'Connection Type',
 		'about.connectionEffectiveType': 'Effective Connection',
 		'about.connectionDownlink': 'Downlink Speed',
-		'about.map': 'Map',
 		'about.enabled': 'Enabled',
 		'about.disabled': 'Disabled',
 		'about.unknown': 'Unknown',
@@ -378,7 +381,6 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.consentUpdatedAt': 'Consent Updated',
 		'about.consentVersion': 'Consent Version',
 		'about.dataLifecycle': 'Data Lifecycle',
-		'about.deletedAt': 'Deletion Date',
 		'about.dataRetentionExpiresAt': 'Data Retention Expires',
 		'about.networkEnvironment': 'Network & Environment',
 		'about.languageHeader': 'Accept-Language Header',
@@ -540,7 +542,31 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'spelwijze.playAgain': 'Play again',
 
 		// GameState
-		'gameState.preparingGame': 'Preparing the game...'
+		'gameState.preparingGame': 'Preparing the game...',
+
+		// Cookie consent
+		'consent.title': 'Cookies - A quick note on your data',
+		'consent.message':
+			'We always store your progress, streaks and settings. With your consent, we also store data about your visits, browser, device and network (such as IP address, country and region) for 365 days, to improve our games and link your devices. You can change your choice or delete your data on the “About You” page.',
+		'consent.acceptAll': 'Accept all',
+		'consent.essentialOnly': 'Essential only',
+		'consent.analyticsLabel': 'Analytics',
+
+		// Privacy controls
+		'privacy.title': 'Your Privacy Choices',
+		'privacy.allowed':
+			'You allow analytics. If you withdraw your consent, we delete your analytics data immediately.',
+		'privacy.notAllowed': 'You do not allow analytics. We store only the data that the games need.',
+		'privacy.allow': 'Allow analytics',
+		'privacy.withdraw': 'Withdraw consent',
+		'privacy.delete': 'Delete all my data',
+		'privacy.deleteTitle': 'Delete all your data?',
+		'privacy.deleteWarning':
+			'This deletes your settings, saved games, results, streaks and analytics data. You cannot undo this.',
+		'privacy.deleteConfirm': 'Delete permanently',
+		'privacy.cancel': 'Cancel',
+		'privacy.saved': 'Your choice is saved.',
+		'privacy.error': 'The server did not save the change. Please try again.'
 	},
 
 	'nl-NL': {
@@ -597,18 +623,13 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.location': 'Locatie',
 		'about.country': 'Land',
 		'about.region': 'Regio',
-		'about.city': 'Stad',
 		'about.ipAddress': 'IP Adres',
 		'about.isp': 'Internetprovider',
 		'about.asn': 'Autonoom Systeemnummer',
 		'about.continent': 'Continent',
 		'about.euMember': 'EU-lid',
 		'about.regionCode': 'Regiocode',
-		'about.postalCode': 'Postcode',
-		'about.accuracyRadius': 'Locatienauwkeurigheid',
-		'about.geoTimezone': 'Tijdzone (GeoIP)',
 		'about.registeredCountry': 'Geregistreerd Land (ISP)',
-		'about.subregion': 'Subregio',
 		'about.cpuArch': 'CPU-architectuur',
 		'about.osPlatformVersion': 'Platformversie OS',
 		'about.browserFullVersion': 'Volledige Browserversie',
@@ -620,7 +641,6 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.connectionType': 'Verbindingstype',
 		'about.connectionEffectiveType': 'Effectieve Verbinding',
 		'about.connectionDownlink': 'Downloadsnelheid',
-		'about.map': 'Kaart',
 		'about.enabled': 'Ingeschakeld',
 		'about.disabled': 'Uitgeschakeld',
 		'about.unknown': 'Onbekend',
@@ -644,7 +664,6 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.consentUpdatedAt': 'Toestemming Bijgewerkt',
 		'about.consentVersion': 'Toestemming Versie',
 		'about.dataLifecycle': 'Gegevensbeheer',
-		'about.deletedAt': 'Verwijderdatum',
 		'about.dataRetentionExpiresAt': 'Gegevens Vervallen Op',
 		'about.networkEnvironment': 'Netwerk & Omgeving',
 		'about.languageHeader': 'Accept-Language Header',
@@ -814,9 +833,26 @@ export const translations: Record<Locale, Record<string, string>> = {
 		// Cookie consent
 		'consent.title': 'Cookies - Even over je gegevens',
 		'consent.message':
-			'Met jouw toestemming bewaren we wat basisinformatie over je apparaat en locatie om onze spellen te verbeteren, samen met je voortgang en instellingen. Kies “Alleen essentieel” om de statistieken over te slaan.',
+			'We bewaren altijd je voortgang, reeksen en instellingen. Met jouw toestemming bewaren we ook 365 dagen gegevens over je bezoeken, browser, apparaat en netwerk (zoals IP-adres, land en regio), om onze spellen te verbeteren en je apparaten te koppelen. Op de pagina “Over Jou” kun je je keuze wijzigen of je gegevens verwijderen.',
 		'consent.acceptAll': 'Alles accepteren',
 		'consent.essentialOnly': 'Alleen essentieel',
-		'consent.analyticsLabel': 'Statistieken'
+		'consent.analyticsLabel': 'Statistieken',
+
+		// Privacy controls
+		'privacy.title': 'Jouw Privacykeuzes',
+		'privacy.allowed':
+			'Je staat statistieken toe. Als je je toestemming intrekt, verwijderen we je statistiekgegevens direct.',
+		'privacy.notAllowed':
+			'Je staat statistieken niet toe. We bewaren alleen de gegevens die de spellen nodig hebben.',
+		'privacy.allow': 'Statistieken toestaan',
+		'privacy.withdraw': 'Toestemming intrekken',
+		'privacy.delete': 'Al mijn gegevens verwijderen',
+		'privacy.deleteTitle': 'Al je gegevens verwijderen?',
+		'privacy.deleteWarning':
+			'Dit verwijdert je instellingen, opgeslagen spellen, resultaten, reeksen en statistiekgegevens. Je kunt dit niet ongedaan maken.',
+		'privacy.deleteConfirm': 'Definitief verwijderen',
+		'privacy.cancel': 'Annuleren',
+		'privacy.saved': 'Je keuze is opgeslagen.',
+		'privacy.error': 'De server heeft de wijziging niet opgeslagen. Probeer het opnieuw.'
 	}
 };

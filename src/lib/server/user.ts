@@ -1,9 +1,10 @@
-import { eq, and, avg, count, sql, ne, desc, isNull, or, gte } from 'drizzle-orm';
+import { eq, and, avg, count, sql, ne, desc, inArray, isNull, or, gte } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from './db';
 import { users, gameStates, gameResults, identities, type User } from './db/schema';
-import { CONSENT_VERSION, DATA_RETENTION_DAYS } from './session';
 import { computeFingerprint, type FingerprintSignals } from './analytics';
+import { updateAnalytics, withConsent } from './analytics-fields';
+import { deleteEmptyIdentities } from './data-lifecycle';
 
 /** Canonical UUID shape, so a tampered cookie never reaches Postgres as a `uuid`. */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,16 +40,12 @@ export async function touchLastSeen(id: string): Promise<void> {
 	await db.update(users).set({ lastSeen: new Date() }).where(eq(users.id, id));
 }
 
-/** Record an active visit: bumps the counter and the last-active timestamp. */
+/** Record an active visit of a consented user: bumps the counter and the last-active timestamp. */
 export async function recordVisit(id: string): Promise<void> {
 	await db
 		.update(users)
 		.set({ visitCount: sql`${users.visitCount} + 1`, lastActiveAt: new Date() })
-		.where(eq(users.id, id));
-}
-
-export async function updateUser(id: string, patch: Partial<User>): Promise<void> {
-	await db.update(users).set(patch).where(eq(users.id, id));
+		.where(withConsent(id));
 }
 
 type PreferencePatch = {
@@ -112,36 +109,6 @@ export async function setFunctionalPreferences(
 	await updatePreferencePatch(id, prefs);
 }
 
-export async function setConsent(
-	id: string,
-	consent: { functional: boolean; analytics: boolean }
-): Promise<void> {
-	const now = new Date();
-	const retention = consent.analytics
-		? new Date(now.getTime() + DATA_RETENTION_DAYS * 24 * 60 * 60 * 1000)
-		: null;
-	await db
-		.update(users)
-		.set({
-			consentFunctional: consent.functional,
-			consentAnalytics: consent.analytics,
-			consentUpdatedAt: now,
-			consentVersion: CONSENT_VERSION,
-			dataRetentionExpiresAt: retention
-		})
-		.where(eq(users.id, id));
-}
-
-export async function setConsentAndUnlinkInstance(
-	id: string,
-	consent: { functional: boolean; analytics: boolean }
-): Promise<void> {
-	await setConsent(id, consent);
-	if (!consent.analytics) {
-		await unlinkInstance(id);
-	}
-}
-
 function toInt(value: unknown): number | undefined {
 	const n = Number(value);
 	return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined;
@@ -159,7 +126,7 @@ function toBool(value: unknown): boolean | undefined {
 export async function updateDeviceSignals(id: string, body: unknown): Promise<void> {
 	const source = (body ?? {}) as Record<string, unknown>;
 
-	await updateUser(id, {
+	await updateAnalytics(id, {
 		screenW: toInt(source.screenW) ?? null,
 		screenH: toInt(source.screenH) ?? null,
 		viewportW: toInt(source.viewportW) ?? null,
@@ -318,23 +285,21 @@ function fingerprintSignalsOf(u: User): FingerprintSignals {
 	};
 }
 
-/** Recompute and persist the fingerprint hash from a user's stored signals. */
-export async function refreshFingerprint(userId: string): Promise<string | null> {
-	const rows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-	if (rows.length === 0) return null;
-	const hash = computeFingerprint(fingerprintSignalsOf(rows[0]));
-	await db.update(users).set({ fingerprintHash: hash }).where(eq(users.id, userId));
-	return hash;
-}
-
 /**
  * Recompute the fingerprint for a consented instance and couple it to the
  * best-matching identity using score-based similarity. No-op without consent.
  */
 export async function coupleInstance(userId: string): Promise<void> {
-	const hash = await refreshFingerprint(userId);
-	const me = (await db.select().from(users).where(eq(users.id, userId)).limit(1))[0];
-	if (!me || !me.consentAnalytics) return;
+	const [stored] = await db.select().from(users).where(withConsent(userId));
+	if (!stored) return;
+	const hash = computeFingerprint(fingerprintSignalsOf(stored));
+	const [me] = await db
+		.update(users)
+		.set({ fingerprintHash: hash })
+		.where(withConsent(userId))
+		.returning();
+	// The visitor can withdraw consent between the two statements.
+	if (!me) return;
 
 	// Candidate pool: sessions that share a fingerprint hash or IP and
 	// were active within the lookback window. Bounded to keep scoring fast.
@@ -346,7 +311,6 @@ export async function coupleInstance(userId: string): Promise<void> {
 			and(
 				ne(users.id, userId),
 				eq(users.consentAnalytics, true),
-				isNull(users.deletedAt),
 				or(gte(users.lastActiveAt, windowStart), isNull(users.lastActiveAt)),
 				or(
 					hash ? eq(users.fingerprintHash, hash) : sql`false`,
@@ -368,101 +332,106 @@ export async function coupleInstance(userId: string): Promise<void> {
 		}
 	}
 
-	let identityId: string | null = null;
-	let confidence: 'strong' | 'weak' | null = null;
-
-	if (bestScore >= STRONG_THRESHOLD && bestCandidate) {
-		confidence = 'strong';
-		identityId = bestCandidate.identityId;
-		if (!identityId) {
-			identityId = (await db.insert(identities).values({}).returning())[0].id;
-			await db
-				.update(users)
-				.set({ identityId, matchConfidence: 'strong' })
-				.where(eq(users.id, bestCandidate.id));
-		}
-	} else if (bestScore >= WEAK_THRESHOLD && bestCandidate) {
-		confidence = 'weak';
-		identityId = bestCandidate.identityId;
-		if (!identityId) {
-			identityId = (await db.insert(identities).values({}).returning())[0].id;
-			await db
-				.update(users)
-				.set({ identityId, matchConfidence: 'weak' })
-				.where(eq(users.id, bestCandidate.id));
-		}
-	}
-
-	// No match: retain existing identity or open a solo one.
-	if (!identityId) {
-		if (me.identityId) {
-			identityId = me.identityId;
-			confidence = (me.matchConfidence as 'strong' | 'weak' | null) ?? null;
-		} else {
-			identityId = (await db.insert(identities).values({}).returning())[0].id;
-			confidence = null;
-		}
-	}
-
-	await db
-		.update(users)
-		.set({ identityId, matchConfidence: confidence })
-		.where(eq(users.id, userId));
-	await db
-		.update(identities)
-		.set({ lastMatchedAt: new Date() })
-		.where(eq(identities.id, identityId));
-
-	// On a strong match, sync canonical preferences between the instance and
-	// its identity (seed identity if empty, otherwise adopt shared prefs).
-	if (confidence === 'strong') {
-		await applyIdentityPreferences(userId, identityId);
-	}
+	const match: Match | null =
+		bestCandidate && bestScore >= WEAK_THRESHOLD
+			? { userId: bestCandidate.id, confidence: bestScore >= STRONG_THRESHOLD ? 'strong' : 'weak' }
+			: null;
+	await linkInstance(userId, match);
 }
 
-/** Break a user out of its identity (e.g. when analytics consent is withdrawn). */
-export async function unlinkInstance(userId: string): Promise<void> {
-	await db
-		.update(users)
-		.set({ identityId: null, fingerprintHash: null, matchConfidence: null })
-		.where(eq(users.id, userId));
+interface Match {
+	userId: string;
+	confidence: 'strong' | 'weak';
+}
+
+/**
+ * Put a user in the identity of its match. Without a match, the user keeps its
+ * identity or gets a new one.
+ *
+ * The transaction locks the two users before it changes them. Thus, a withdrawal
+ * occurs fully before or fully after this function, and no identity stays without
+ * members. The fixed lock sequence prevents a deadlock between two instances that
+ * match each other.
+ */
+async function linkInstance(userId: string, match: Match | null): Promise<void> {
+	await db.transaction(async (tx) => {
+		const locked = await tx
+			.select()
+			.from(users)
+			.where(
+				and(
+					inArray(users.id, match ? [userId, match.userId] : [userId]),
+					eq(users.consentAnalytics, true)
+				)
+			)
+			.orderBy(users.id)
+			.for('update');
+		const me = locked.find((row) => row.id === userId);
+		if (!me) return;
+		const other = locked.find((row) => row.id !== userId);
+
+		const confidence = match && other ? match.confidence : me.matchConfidence;
+		let identityId = other ? other.identityId : me.identityId;
+		if (!identityId) {
+			identityId = (await tx.insert(identities).values({}).returning())[0].id;
+			if (other) {
+				await tx
+					.update(users)
+					.set({ identityId, matchConfidence: confidence })
+					.where(withConsent(other.id));
+			}
+		}
+
+		await tx
+			.update(users)
+			.set({ identityId, matchConfidence: confidence })
+			.where(withConsent(userId));
+		await tx
+			.update(identities)
+			.set({ lastMatchedAt: new Date() })
+			.where(eq(identities.id, identityId));
+		if (me.identityId && me.identityId !== identityId) {
+			await deleteEmptyIdentities(tx, me.identityId);
+		}
+
+		// On a strong match, sync canonical preferences between the instance and
+		// its identity (seed identity if empty, otherwise adopt shared prefs).
+		if (confidence === 'strong') {
+			await applyIdentityPreferences(tx, me, identityId);
+		}
+	});
 }
 
 /** Write a preference change through to the user's identity, if it has one. */
 async function propagatePrefToIdentity(userId: string, patch: CanonicalPreferences): Promise<void> {
 	if (Object.keys(patch).length === 0) return;
-	const rows = await db
-		.select({ identityId: users.identityId })
-		.from(users)
-		.where(eq(users.id, userId))
-		.limit(1);
-	const identityId = rows[0]?.identityId;
-	if (!identityId) return;
+	const ownIdentity = db.select({ id: users.identityId }).from(users).where(withConsent(userId));
 	await db
 		.update(identities)
 		.set({ ...patch, prefsUpdatedAt: new Date() })
-		.where(eq(identities.id, identityId));
+		.where(inArray(identities.id, ownIdentity));
 }
 
 /**
  * Seed an identity's canonical preferences from the user if it has none yet,
  * otherwise apply the identity's shared preferences to the user.
  */
-async function applyIdentityPreferences(userId: string, identityId: string): Promise<void> {
-	const idn = (await db.select().from(identities).where(eq(identities.id, identityId)).limit(1))[0];
-	if (!idn) return;
+async function applyIdentityPreferences(
+	tx: Pick<typeof db, 'select' | 'update'>,
+	user: User,
+	identityId: string
+): Promise<void> {
+	const [idn] = await tx.select().from(identities).where(eq(identities.id, identityId));
 
 	if (idn.prefsUpdatedAt == null) {
-		const u = (await db.select().from(users).where(eq(users.id, userId)).limit(1))[0];
-		if (!u) return;
-		await db
+		await tx
 			.update(identities)
 			.set({
-				darkMode: u.darkMode,
-				locale: u.locale,
-				reducedMotion: u.reducedMotion,
-				highContrast: u.highContrast,
-				soundEnabled: u.soundEnabled,
+				darkMode: user.darkMode,
+				locale: user.locale,
+				reducedMotion: user.reducedMotion,
+				highContrast: user.highContrast,
+				soundEnabled: user.soundEnabled,
 				prefsUpdatedAt: new Date()
 			})
 			.where(eq(identities.id, identityId));
@@ -476,7 +445,7 @@ async function applyIdentityPreferences(userId: string, identityId: string): Pro
 	if (idn.highContrast != null) patch.highContrast = idn.highContrast;
 	if (idn.soundEnabled != null) patch.soundEnabled = idn.soundEnabled;
 	if (Object.keys(patch).length > 0) {
-		await db.update(users).set(patch).where(eq(users.id, userId));
+		await tx.update(users).set(patch).where(withConsent(user.id));
 	}
 }
 

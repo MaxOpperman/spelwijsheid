@@ -22,6 +22,20 @@
 			"when": 1782922638591,
 			"tag": "0002_melodic_zaladane",
 			"breakpoints": true
+		},
+		{
+			"idx": 3,
+			"version": "7",
+			"when": 1798075945038,
+			"tag": "0003_reduce_location_data",
+			"breakpoints": true
+		},
+		{
+			"idx": 4,
+			"version": "7",
+			"when": 1798075946230,
+			"tag": "0004_delete_stale_analytics",
+			"breakpoints": true
 		}
 	]
 }
