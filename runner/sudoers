@@ -6,4 +6,6 @@ Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "REGISTRY_USER REGISTRY
 Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB FINGERPRINT_SALT"
 Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "MAXMIND_ACCOUNT_ID MAXMIND_LICENSE_KEY"
 Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "OLLAMA_API_URL OLLAMA_MODEL OLLAMA_TIMEOUT_MS"
+Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "ORIGIN BODY_SIZE_LIMIT ADDRESS_HEADER XFF_DEPTH"
+Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "PINPOINT_MAX_CONCURRENT PINPOINT_MAX_QUEUE"
 runner ALL=(root) NOPASSWD: /usr/local/sbin/spelwijsheid-deploy ""

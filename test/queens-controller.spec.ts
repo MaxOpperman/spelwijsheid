@@ -35,6 +35,7 @@ beforeEach(async () => {
 	await controller.load();
 	// Select a small size, because the generation of a large board is slow.
 	await controller.startNewGame(6);
+	await vi.advanceTimersByTimeAsync(0);
 	sent = [];
 });
 
@@ -143,7 +144,7 @@ describe('Queens requests', () => {
 		expect(sent).toHaveLength(1);
 	});
 
-	it('completes the game one time, and then ignores all input', () => {
+	it('completes the game one time, and then ignores all input', async () => {
 		vi.advanceTimersByTime(3000);
 		solve(controller).forEach((col, row) => {
 			clickCell(row, col);
@@ -160,8 +161,44 @@ describe('Queens requests', () => {
 		controller.handleClear();
 		expect(get(controller.board)).toEqual(board);
 		controller.dispose();
-		vi.advanceTimersByTime(1000);
-		expect(sent).toMatchObject([{ type: 'complete', time: 3 }]);
+		await vi.advanceTimersByTimeAsync(1000);
+		// The server must know the game before the completion.
+		expect(sent).toMatchObject([{ type: 'save' }, { type: 'complete', time: 3 }]);
+	});
+
+	it('sends a request again after the write limit, and keeps the order', async () => {
+		let limited = 2;
+		const bodies: string[] = [];
+		vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+			bodies.push(JSON.parse(String(init.body)).game.cells[0][0]);
+			const headers: HeadersInit = limited === 2 ? { 'retry-after': '3' } : {};
+			return limited-- > 0 ? new Response('', { status: 429, headers }) : new Response('{}');
+		});
+		clickCell(0, 0);
+		await vi.advanceTimersByTimeAsync(500);
+		clickCell(0, 0);
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(bodies).toEqual(['x']);
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(bodies).toEqual(['x', 'x', 'x', 'q']);
+
+		// The app stops after three attempts.
+		limited = Infinity;
+		clickCell(0, 0);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(bodies).toHaveLength(7);
+		expect(bodies.slice(4)).toEqual(['0', '0', '0']);
+	});
+
+	it('continues after a request that failed', async () => {
+		vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
+		clickCell(0, 0);
+		await vi.advanceTimersByTimeAsync(500);
+		const saved = vi.fn(async () => new Response('{}'));
+		vi.stubGlobal('fetch', saved);
+		clickCell(0, 0);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(saved).toHaveBeenCalledTimes(1);
 	});
 });
 

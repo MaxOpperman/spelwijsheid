@@ -20,6 +20,8 @@ interface Counter {
 const schema: StateSchema<Counter> = {
 	game: 'counter',
 	version: 2,
+	keys: ['', 'a', 'b'],
+	maxBytes: 30,
 	parse: ({ count }) => (typeof count === 'number' ? { count } : null),
 	parseOld: (value) => (typeof value === 'string' ? { count: value.length } : null)
 };
@@ -82,6 +84,14 @@ describe('game store', () => {
 		expect(await readRaw()).toEqual(state);
 		await write({ count: 1 });
 		expect(await read()).toMatchObject({ status: 'valid' });
+	});
+
+	it('does not store a variant that the game does not have, or a state that is too large', async () => {
+		await expect(write({ count: 1 }, 'c')).rejects.toThrow('counter');
+		await expect(write({ count: 1.2345678901234567e100 })).rejects.toThrow('counter');
+		expect(await readRaw()).toBeUndefined();
+		expect(store.parseState({ ...schema, maxBytes: 11 }, { count: 1 })).toEqual({ count: 1 });
+		expect(store.parseState({ ...schema, maxBytes: 10 }, { count: 1 })).toBeNull();
 	});
 
 	it('does not store an invalid state, and rolls back the transaction', async () => {

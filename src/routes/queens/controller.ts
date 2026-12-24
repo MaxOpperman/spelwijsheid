@@ -12,6 +12,9 @@ interface QueensLoadState {
 
 const API_URL = `${base}/api/games/queens`;
 
+/** The number of times that the app sends a request above the write limit. */
+const MAX_ATTEMPTS = 3;
+
 export function createQueensController() {
 	const game = writable<QueensGame | null>(null);
 	const board = writable<Cell[][]>([]);
@@ -28,6 +31,8 @@ export function createQueensController() {
 	let pressChangedBoard = false;
 
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The last request that is not complete. */
+	let lastRequest: Promise<void> | undefined;
 	let intervalTimer: ReturnType<typeof setInterval> | undefined;
 
 	function syncGameState(currentGame: QueensGame | null): void {
@@ -61,13 +66,32 @@ export function createQueensController() {
 		}, 100);
 	}
 
+	/** Send a request. If the write limit is exceeded, wait and try again. */
+	async function sendQueens(body: string, keepalive: boolean): Promise<void> {
+		for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+			const response = await fetch(API_URL, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body,
+				keepalive
+			});
+			if (response.status !== 429) return;
+			const seconds = Number(response.headers.get('retry-after')) || 1;
+			await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+		}
+	}
+
+	/**
+	 * Post the requests one after the other. The first save of a new visitor starts the
+	 * session, and the completion must use the same session.
+	 */
 	function postQueens(body: Record<string, unknown>, keepalive = false): void {
-		fetch(API_URL, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(body),
-			keepalive
-		}).catch(() => {});
+		const text = JSON.stringify(body);
+		const send = () => sendQueens(text, keepalive).catch(() => {});
+		const request: Promise<void> = (lastRequest ? lastRequest.then(send) : send()).then(() => {
+			if (lastRequest === request) lastRequest = undefined;
+		});
+		lastRequest = request;
 	}
 
 	function scheduleSave(): void {
@@ -77,10 +101,16 @@ export function createQueensController() {
 
 		clearSaveTimer();
 		const serialized = currentGame.serialize();
-		saveTimer = setTimeout(() => postQueens({ type: 'save', game: serialized }), 500);
+		saveTimer = setTimeout(() => {
+			saveTimer = undefined;
+			postQueens({ type: 'save', game: serialized });
+		}, 500);
 	}
 
 	function recordCompletion(currentGame: QueensGame): void {
+		// The server accepts a completion only for a game that it knows. If the last save
+		// waits, no save arrived for a visitor who played very fast.
+		if (saveTimer) postQueens({ type: 'save', game: currentGame.serialize() });
 		clearSaveTimer();
 		stopTimer();
 

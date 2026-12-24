@@ -17,7 +17,7 @@ This folder contains one specification for each feature or improvement. Each spe
 | [002 Global styling](002-global-styling/spec.md)                         | Refactor             | P2       | Complete           |
 | [003 Generic components](003-generic-components/spec.md)                 | Refactor             | P3       | Complete           |
 | [004 Privacy and data lifecycle](004-privacy-data-lifecycle/spec.md)     | Security             | P1       | Complete           |
-| [005 Request hardening](005-request-hardening/spec.md)                   | Security             | P1       | Draft              |
+| [005 Request hardening](005-request-hardening/spec.md)                   | Security             | P1       | Complete           |
 | [006 Delivery and supply chain](006-delivery-supply-chain/spec.md)       | Security             | P1 / P2  | Partially complete |
 | [007 Game state integrity](007-game-state-integrity/spec.md)             | Refactor and defects | P1 / P2  | Complete           |
 | [008 Server structure and tests](008-server-structure-and-tests/spec.md) | Refactor             | P2       | Partially complete |

@@ -9,18 +9,8 @@ import {
 import { PINPOINT_LIFETIME_MS } from '$lib/server/session';
 import { isCorrectGuess } from '$lib/utils';
 import { generatePuzzle, getLocaleFromCookies } from './puzzle.ts';
-import {
-	clearGenerationState,
-	CLUE_COUNT,
-	getGenerationState,
-	MAX_GUESS_LENGTH,
-	pinpointSchema,
-	setGenerationState,
-	type PinpointState
-} from './game-store.ts';
-
-/** The generation that can store its puzzle, for each visitor. */
-const generationTokens = new Map<string, symbol>();
+import { getGenerationState, startGeneration, stopGeneration } from './generation.ts';
+import { CLUE_COUNT, MAX_GUESS_LENGTH, pinpointSchema, type PinpointState } from './game-store.ts';
 
 /** Read the game of a visitor. An expired or invalid game is the same as no game. */
 async function readGame(tx: Transaction, uid: string): Promise<PinpointState | null> {
@@ -53,46 +43,34 @@ export async function getLoadState(uid: string) {
 	};
 }
 
-export function startNewGame(cookies: Cookies, uid: string): void {
-	if (getGenerationState(uid) === 'generating') return;
-
-	const token = Symbol();
-	generationTokens.set(uid, token);
-	setGenerationState(uid, 'generating');
-	const isCurrent = () => generationTokens.get(uid) === token;
-
+/** Start the generation of a puzzle. The result is false if the queue is full. */
+export function startNewGame(cookies: Cookies, uid: string): boolean {
 	const locale = getLocaleFromCookies(cookies);
-	void generatePuzzle(locale)
-		.then(({ word, clues }) =>
-			playerTransaction(uid, async (tx) => {
-				// The visitor can stop the game or delete the data during the generation.
-				if (!isCurrent()) return;
-				await writeState(tx, uid, pinpointSchema, {
-					word,
-					clues,
-					revealed: 1,
-					solved: false,
-					failed: false,
-					previousGuesses: [],
-					createdAt: Date.now()
-				});
-			})
-		)
-		.then(() => {
-			if (isCurrent()) stopGeneration(uid);
-		})
-		.catch(() => {
-			if (isCurrent()) setGenerationState(uid, 'failed');
+	return startGeneration(uid, async (isCurrent) => {
+		const { word, clues } = await generatePuzzle(locale);
+		await playerTransaction(uid, async (tx) => {
+			// The visitor can stop the game or delete the data during the generation.
+			if (!isCurrent()) return;
+			await writeState(tx, uid, pinpointSchema, {
+				word,
+				clues,
+				revealed: 1,
+				solved: false,
+				failed: false,
+				previousGuesses: [],
+				createdAt: Date.now()
+			});
 		});
+	});
 }
 
-export async function applyGuess(
-	uid: string,
-	guessInput: FormDataEntryValue | null
-): Promise<void> {
-	const guess = typeof guessInput === 'string' ? guessInput.trim().toLowerCase() : '';
-	if (!guess || guess.length > MAX_GUESS_LENGTH) return;
+/** Check a guess. A long text would make the calculation of the edit distance slow. */
+export function parseGuess(value: FormDataEntryValue | null): string | null {
+	const guess = typeof value === 'string' ? value.trim().toLowerCase() : '';
+	return guess && guess.length <= MAX_GUESS_LENGTH ? guess : null;
+}
 
+export async function applyGuess(uid: string, guess: string): Promise<void> {
 	await playerTransaction(uid, async (tx) => {
 		const game = await readGame(tx, uid);
 		if (!game || game.solved || game.failed) return;
@@ -114,12 +92,6 @@ export async function applyGuess(
 export async function endGame(uid: string): Promise<void> {
 	stopGeneration(uid);
 	await playerTransaction(uid, (tx) => clearState(tx, uid, pinpointSchema.game));
-}
-
-/** Clear the generation data. A puzzle in generation is then not stored. */
-function stopGeneration(uid: string): void {
-	generationTokens.delete(uid);
-	clearGenerationState(uid);
 }
 
 /**

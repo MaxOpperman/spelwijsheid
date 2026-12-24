@@ -1,6 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { updateAnalytics, type AnalyticsPatch } from './analytics-fields';
-import { getClientIp, lookupGeo, lookupIsp, parseClientHints, parseUserAgent } from './analytics';
+import { lookupGeo, lookupIsp, parseClientHints, parseUserAgent } from './analytics';
+import { getAnalyticsIp } from './client-address';
 import { coupleInstance, recordVisit } from './user';
 
 /**
@@ -10,7 +11,7 @@ import { coupleInstance, recordVisit } from './user';
  */
 export async function captureAnalytics(event: RequestEvent, userId: string): Promise<void> {
 	const { headers } = event.request;
-	const ip = getClientIp(headers, event.getClientAddress);
+	const ip = getAnalyticsIp(event);
 	const hints = parseClientHints(headers);
 	const [geo, asnInfo] = await Promise.all([lookupGeo(ip), lookupIsp(ip)]);
 	const patch: AnalyticsPatch = {

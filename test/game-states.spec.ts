@@ -3,11 +3,15 @@ import type { StateSchema } from '../src/lib/server/games/store';
 
 vi.mock('$lib/server/db', () => ({ db: {} }));
 vi.mock('../src/lib/server/db', () => ({ db: {} }));
+vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/paths', () => ({ base: '' }));
 
 const { wordleSchema } = await import('../src/routes/wordle/state');
 const { impossibleSchema } = await import('../src/routes/wordle-impossible/state');
 const { queensSchema } = await import('../src/routes/queens/state');
 const { spelwijzeSchema } = await import('../src/routes/spelwijze/state');
+const { MAX_SIZE } = await import('../src/routes/queens/game');
+const { parseState } = await import('../src/lib/server/games/store');
 const { pinpointSchema } = await import('../src/routes/pinpoint/game-store');
 
 const ID = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -340,5 +344,45 @@ describe('Pinpoint state', () => {
 
 	it.each([...UNREADABLE, base])('has no old format, so it rejects %j', (old) => {
 		expect(pinpointSchema.parseOld(old)).toBeNull();
+	});
+});
+
+describe('stored states of one user', () => {
+	it('have a fixed maximum number and size, which is much smaller than the request limit', () => {
+		const schemas = [wordle, impossible, queensSchema, spelwijzeSchema, pinpointSchema];
+		// Wordle has three locales with four word lengths.
+		expect(schemas.map(({ game, keys }) => [game, new Set(keys).size])).toEqual([
+			['wordle', 12],
+			['wordle-impossible', 4],
+			['queens', 1],
+			['spelwijze', 3],
+			['pinpoint', 1]
+		]);
+		for (const { maxBytes } of schemas) expect(maxBytes).toBeLessThanOrEqual(32 * 1024);
+	});
+
+	it('accept the largest game that the rules permit', () => {
+		const row = '0'.repeat(MAX_SIZE);
+		const regions = Array.from({ length: MAX_SIZE }, (_, i) => Array(MAX_SIZE).fill(i));
+		const board = { size: MAX_SIZE, regions, cells: Array(MAX_SIZE).fill(row), moves: 1e9 };
+		const queens = { ...board, id: ID, pausedTime: 1.5, completionTime: null };
+		expect(parseState(queensSchema, queens)).not.toBeNull();
+		const guesses = Array(500).fill('zzzzzzz');
+		const answers = Array(500).fill('_______');
+		const game = { id: ID, startTime: Date.now(), endTime: null, guesses, answers };
+		expect(parseState(impossibleSchema(7), game)).not.toBeNull();
+		expect(parseState(impossibleSchema(7), { ...game, guesses: [...guesses, 'a'] })).toBeNull();
+		const puzzle = { word: 'x'.repeat(500), clues: Array(5).fill('é'.repeat(500)) };
+		const pinpoint = { ...puzzle, revealed: 5, solved: false, failed: true, createdAt: 1 };
+		const previousGuesses = Array(5).fill('é'.repeat(100));
+		expect(parseState(pinpointSchema, { ...pinpoint, previousGuesses })).not.toBeNull();
+		for (const change of [
+			{ previousGuesses: [...previousGuesses, 'a'] },
+			{ previousGuesses: ['x'.repeat(101)] },
+			{ word: 'x'.repeat(501), previousGuesses },
+			{ clues: Array(5).fill('x'.repeat(501)), previousGuesses }
+		]) {
+			expect(parseState(pinpointSchema, { ...pinpoint, ...change })).toBeNull();
+		}
 	});
 });

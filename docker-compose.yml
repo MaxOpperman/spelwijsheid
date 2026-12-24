@@ -10,6 +10,13 @@ services:
       - 'host.docker.internal:host-gateway' # For accessing Ollama API on the host machine
     environment:
       - NODE_ENV=production
+      # The address in the browser. SvelteKit rejects a form from a different origin.
+      # The deploy command does not permit an empty value.
+      - ORIGIN=${ORIGIN:-http://localhost:${HOST_PORT:-3000}}
+      - BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT:-64K}
+      # Set these only behind a reverse proxy. See "Reverse proxy" in README.md.
+      - ADDRESS_HEADER=${ADDRESS_HEADER:-}
+      - XFF_DEPTH=${XFF_DEPTH:-1}
       - DATABASE_URL=postgres://${POSTGRES_USER:-spelwijsheid_user}:${POSTGRES_PASSWORD:-spelwijsheid_password}@db:5432/${POSTGRES_DB:-spelwijsheid}
       - GEOIP_DB_PATH=/app/geoip/GeoLite2-City.mmdb
       - GEOIP_ASN_DB_PATH=/app/geoip/GeoLite2-ASN.mmdb
@@ -19,10 +26,12 @@ services:
       - OLLAMA_API_URL=${OLLAMA_API_URL:-}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-}
       - OLLAMA_TIMEOUT_MS=${OLLAMA_TIMEOUT_MS:-240000}
+      - PINPOINT_MAX_CONCURRENT=${PINPOINT_MAX_CONCURRENT:-2}
+      - PINPOINT_MAX_QUEUE=${PINPOINT_MAX_QUEUE:-10}
     volumes:
       - geoip-data:/app/geoip
     healthcheck:
-      # Use a static file. Each request for a route without a cookie adds a user to the database.
+      # Use a static file, because it needs no database query.
       # The server starts only after the migrations, thus this also shows that the database login is correct.
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/robots.txt']
       interval: 10s

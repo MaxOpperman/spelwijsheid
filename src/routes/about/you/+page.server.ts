@@ -1,8 +1,9 @@
 import type { PageServerLoad } from './$types';
-import { error } from '@sveltejs/kit';
 import { eq, ne, and, or, isNull, gte, desc } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { users, type User } from '$lib/server/db/schema';
+import { isTimeZone } from '$lib/server/preferences';
+import { isLocale } from '$lib/stores/locale';
 
 export const prerender = false;
 
@@ -75,7 +76,14 @@ const PROFILE_FIELDS = [
 type Profile = Pick<User, (typeof PROFILE_FIELDS)[number]>;
 
 function toProfile(user: User): Profile {
-	return Object.fromEntries(PROFILE_FIELDS.map((field) => [field, user[field]])) as Profile;
+	const profile = Object.fromEntries(
+		PROFILE_FIELDS.map((field) => [field, user[field]])
+	) as Profile;
+	// An earlier version stored these values without a check, and the page uses them to
+	// format dates.
+	if (!isLocale(profile.locale)) profile.locale = null;
+	if (!isTimeZone(profile.timezone)) profile.timezone = null;
+	return profile;
 }
 
 export interface NearbyDevice {
@@ -88,9 +96,8 @@ export interface NearbyDevice {
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = locals.user;
 
-	if (!user) {
-		throw error(401, 'Unauthorized');
-	}
+	// The app stores no data of this visitor.
+	if (!user) return { user: null, matchedUsers: [], nearbyDevices: [] };
 
 	// Never select the id of another session: it is that visitor's credential.
 	let matchedUsers: { matchConfidence: string | null }[] = [];

@@ -1,17 +1,11 @@
 import { env } from '$env/dynamic/private';
 import type { Cookies } from '@sveltejs/kit';
-import { Locale } from '$lib/stores/locale.ts';
+import { describeError } from '$lib/server/log';
+import { isLocale, Locale } from '$lib/stores/locale.ts';
 
 export function getLocaleFromCookies(cookies: Cookies): Locale {
 	const cookieLocale = cookies.get('locale');
-	if (
-		cookieLocale === Locale.NL_NL ||
-		cookieLocale === Locale.EN_GB ||
-		cookieLocale === Locale.EN_US
-	) {
-		return cookieLocale as Locale;
-	}
-	return Locale.EN_US;
+	return isLocale(cookieLocale) ? cookieLocale : Locale.EN_US;
 }
 
 function buildLanguageInstruction(locale: Locale): string {
@@ -19,18 +13,6 @@ function buildLanguageInstruction(locale: Locale): string {
 		return '\nThe answer and all clues must be in Dutch.';
 	}
 	return '\nThe answer and all clues must be in English.';
-}
-
-function describeError(error: unknown): string {
-	if (!(error instanceof Error)) return String(error);
-
-	const details = [error.message];
-	const errorCode = (error as Error & { code?: unknown }).code;
-	if (errorCode) details.push(`code=${String(errorCode)}`);
-	if (error.cause && error.cause !== error) {
-		details.push(`cause=${describeError(error.cause)}`);
-	}
-	return details.join(', ');
 }
 
 function containsAnswer(clue: string, word: string): boolean {
@@ -48,10 +30,7 @@ function parsePuzzleResponse(content: string): { word: string; clues: string[] }
 	try {
 		parsed = JSON.parse(jsonMatch[0]) as { word: string; clues: string[] };
 	} catch (err) {
-		throw new Error(
-			'AI returned malformed JSON: ' + (err instanceof Error ? err.message : String(err)),
-			{ cause: err }
-		);
+		throw new Error('AI returned malformed JSON', { cause: err });
 	}
 
 	if (
@@ -136,7 +115,7 @@ Use exactly this format:
 
 	for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
 		console.info(
-			`[pinpoint] AI request started [attempt=${attempt}/${maxAttempts}, url=${endpoint}, model=${model}, locale=${locale}, timeoutMs=${timeoutMs}]`
+			`[pinpoint] AI request started [attempt=${attempt}/${maxAttempts}, model=${model}, locale=${locale}, timeoutMs=${timeoutMs}]`
 		);
 		let res: Response;
 		try {
@@ -167,11 +146,9 @@ Use exactly this format:
 			});
 		} catch (err) {
 			console.error(
-				`[pinpoint] AI request failed [attempt=${attempt}/${maxAttempts}, url=${endpoint}, model=${model}, locale=${locale}, timeoutMs=${timeoutMs}, durationMs=${Date.now() - startedAt}]: ${describeError(err)}`
+				`[pinpoint] AI request failed [attempt=${attempt}/${maxAttempts}, model=${model}, locale=${locale}, timeoutMs=${timeoutMs}, durationMs=${Date.now() - startedAt}]: ${describeError(err)}`
 			);
-			throw new Error(`AI API fetch failed [url=${endpoint}]: ${describeError(err)}`, {
-				cause: err
-			});
+			throw new Error('AI API fetch failed', { cause: err });
 		}
 
 		console.info(

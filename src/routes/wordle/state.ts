@@ -1,6 +1,7 @@
 import type { StateSchema } from '$lib/server/games/store';
 import { isStringArray, type Fields } from '$lib/server/games/validate';
 import { isUuid } from '$lib/server/uuid';
+import { WORD_GAME_KEYS } from '$lib/server/word-games';
 import { compareWords, MAX_GUESSES, type WordleState } from './game.ts';
 
 /**
@@ -55,5 +56,5 @@ export function wordleSchema(wordLength: number, wordList: string[]): StateSchem
 		});
 	}
 
-	return { game: 'wordle', version: 1, parse, parseOld };
+	return { game: 'wordle', version: 1, keys: WORD_GAME_KEYS, maxBytes: 1024, parse, parseOld };
 }

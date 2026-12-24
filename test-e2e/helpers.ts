@@ -1,4 +1,16 @@
+import { readdirSync } from 'fs';
+import { dirname, posix } from 'path';
+import { fileURLToPath } from 'url';
 import { expect, type Page, type Response } from '@playwright/test';
+
+const ROUTES_DIR = fileURLToPath(new URL('../src/routes', import.meta.url));
+
+/** The path of each page in `src/routes`, so the test also includes new pages. */
+export const routes = readdirSync(ROUTES_DIR, { recursive: true, encoding: 'utf-8' })
+	.map((file) => file.replaceAll('\\', '/'))
+	.filter((file) => posix.basename(file) === '+page.svelte')
+	.map((file) => (dirname(file) === '.' ? '/' : `/${dirname(file)}`))
+	.sort();
 
 /**
  * Wait until the app is interactive. The root layout sets `data-app-ready` on
@@ -17,6 +29,18 @@ async function waitUntilReady(page: Page): Promise<void> {
 export async function openPage(page: Page, path: string): Promise<void> {
 	await page.goto(path);
 	await waitUntilReady(page);
+}
+
+/**
+ * Open a page that can have no client scripts. In the production build, some pages have
+ * `csr = dev`. They show only text, and never become interactive. The result is true if
+ * the page has client scripts.
+ */
+export async function openStaticOrAppPage(page: Page, path: string): Promise<boolean> {
+	await page.goto(path);
+	const isInteractive = (await page.content()).includes('__sveltekit_');
+	if (isInteractive) await waitUntilReady(page);
+	return isInteractive;
 }
 
 /** Reload the page and wait until it is interactive. */

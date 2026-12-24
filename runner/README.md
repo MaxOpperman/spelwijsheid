@@ -8,6 +8,7 @@ This folder builds the GitHub Actions runner that deploys the application. The r
 - `sudoers` permits one command as root: `/usr/local/sbin/spelwijsheid-deploy`, without arguments. Its source is `deploy.sh`.
 - The deploy command uses a fixed image repository, a fixed project name, and a fixed Compose file. A job cannot change them. A job can select only the commit, and the command accepts only a full commit hash.
 - The deploy command stops if the database password is empty or has the default value. See "Database password" in the root `README.md`.
+- The deploy command stops if `ORIGIN` is empty or not valid. See "Public address" in the root `README.md`. It also checks the format of the optional variables for the proxy, the body size, and Pinpoint.
 - The runner image contains copies of the root `docker-compose.yml` and of `deploy.sh`. The deploy job fails if a copy is different from the file in the commit.
 
 Rebuild the runner after each change to `docker-compose.yml`, `deploy.sh`, `sudoers`, `Dockerfile`, or `entrypoint.sh`. The deploy job checks only `docker-compose.yml` and `deploy.sh`.
@@ -41,15 +42,16 @@ To change from the runner with full access to this runner:
 2. Make sure that no deployment is in progress.
 3. Run `docker compose ls` on the host. Make sure that the application has the project name `spelwijsheid`. If the name is different, stop: a deployment with this runner would start an empty database. Change the project name in `deploy.sh` first.
 4. Make sure that the application image is `ghcr.io/maxopperman/spelwijsheid`. Run `docker ps` to see it.
-5. Make sure that the `POSTGRES_PASSWORD` secret is not empty and is not the default value. If it is, read "Database password" in the root `README.md`, and do its steps 2 to 5 immediately before step 10. The merge then starts the deployment.
-6. Check out the pull request branch on the host.
-7. In `runner/`, run `docker compose down`. This stops only the runner.
-8. Run `docker volume rm runner_runner-data`. This removes the work files of the earlier jobs. Do not use `docker compose down -v` as an alternative, because in the wrong folder it removes the application database.
-9. Do the [set up](#set-up) steps with a new token. Remove `DOCKER_GID` from `.env`.
-10. Merge the pull request immediately. The merge starts a deployment.
-11. Make sure that the deploy job passes, and that the application shows its earlier data.
+5. Make sure that the `POSTGRES_PASSWORD` secret is not empty and is not the default value. If it is, read "Database password" in the root `README.md`, and do its steps 2 to 5 immediately before step 11. The merge then starts the deployment.
+6. Make sure that the `ORIGIN` secret contains the public address of the application. If the application is behind a reverse proxy, also set `ADDRESS_HEADER` and `XFF_DEPTH`. See "Reverse proxy" in the root `README.md`.
+7. Check out the pull request branch on the host.
+8. In `runner/`, run `docker compose down`. This stops only the runner.
+9. Run `docker volume rm runner_runner-data`. This removes the work files of the earlier jobs. Do not use `docker compose down -v` as an alternative, because in the wrong folder it removes the application database.
+10. Do the [set up](#set-up) steps with a new token. Remove `DOCKER_GID` from `.env`.
+11. Merge the pull request immediately. The merge starts a deployment.
+12. Make sure that the deploy job passes, and that the application shows its earlier data.
 
-For a later change, do steps 2, 6, 7, 9, 10, and 11.
+For a later change, do steps 2, 6, 7, 8, 10, 11, and 12.
 
 To go back, revert the merge, check out the reverted commit on the host, and rebuild the runner from it.
 

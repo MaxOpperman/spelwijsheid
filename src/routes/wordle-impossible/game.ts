@@ -10,6 +10,9 @@ export interface ImpossibleState {
 	answers: string[];
 }
 
+/** The rules have no guess limit. This number only limits the size of the saved game. */
+export const MAX_GUESSES = 500;
+
 export class ImpossibleGame {
 	id: string;
 	guesses: string[];
@@ -179,7 +182,7 @@ export class ImpossibleGame {
 	enter(word: string): boolean {
 		const valid = getPermittedWords(this.wordList).has(word);
 
-		if (!valid) return false;
+		if (!valid || this.guesses.length >= MAX_GUESSES) return false;
 
 		// Choose the adversarial answer pattern
 		const answer = this.chooseAdversarialAnswer(word);
