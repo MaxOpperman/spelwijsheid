@@ -1,17 +1,5 @@
-import { readdirSync } from 'fs';
-import { dirname, posix } from 'path';
-import { fileURLToPath } from 'url';
 import { test, expect, type Page } from '@playwright/test';
-import { actAndWaitForPost, openPage } from './helpers';
-
-const ROUTES_DIR = fileURLToPath(new URL('../src/routes', import.meta.url));
-
-/** The path of each page in `src/routes`, so the test also includes new pages. */
-const routes = readdirSync(ROUTES_DIR, { recursive: true, encoding: 'utf-8' })
-	.map((file) => file.replaceAll('\\', '/'))
-	.filter((file) => posix.basename(file) === '+page.svelte')
-	.map((file) => (dirname(file) === '.' ? '/' : `/${dirname(file)}`))
-	.sort();
+import { actAndWaitForPost, openPage, routes } from './helpers';
 
 /** Record each request of the page to a different origin. */
 function recordThirdParties(page: Page, origin: string): string[] {
