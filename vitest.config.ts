@@ -41,13 +41,13 @@ export default defineConfig({
 			include: ['src/**/*.ts'],
 			reporter: ['text', 'json-summary', 'html'],
 			reportOnFailure: true,
-			// The thresholds must only increase. The target is 100% (AGENTS.md).
-			// See "Coverage" in README.md before you change them.
+			// AGENTS.md requires 100%. Do not decrease a threshold.
+			// See "Coverage" in README.md.
 			thresholds: {
-				statements: 94,
-				branches: 92,
-				functions: 96,
-				lines: 94
+				statements: 100,
+				branches: 100,
+				functions: 100,
+				lines: 100
 			}
 		}
 	}

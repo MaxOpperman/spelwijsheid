@@ -35,9 +35,9 @@ export function createQueensController() {
 	let lastRequest: Promise<void> | undefined;
 	let intervalTimer: ReturnType<typeof setInterval> | undefined;
 
-	function syncGameState(currentGame: QueensGame | null): void {
+	function syncGameState(currentGame: QueensGame): void {
 		game.set(currentGame);
-		board.set(currentGame?.puzzle.board ?? []);
+		board.set(currentGame.puzzle.board);
 	}
 
 	function clearSaveTimer(): void {
@@ -54,15 +54,10 @@ export function createQueensController() {
 		}
 	}
 
-	function startTimer(): void {
+	function startTimer(currentGame: QueensGame): void {
 		stopTimer();
-		const currentGame = get(game);
-		if (!currentGame || get(won)) return;
-
 		intervalTimer = setInterval(() => {
-			const liveGame = get(game);
-			if (!liveGame || get(won)) return;
-			elapsedTime.set(get(pausedTime) + (Date.now() - liveGame.startTime) / 1000);
+			elapsedTime.set(get(pausedTime) + (Date.now() - currentGame.startTime) / 1000);
 		}, 100);
 	}
 
@@ -94,11 +89,7 @@ export function createQueensController() {
 		lastRequest = request;
 	}
 
-	function scheduleSave(): void {
-		if (get(won)) return;
-		const currentGame = get(game);
-		if (!currentGame) return;
-
+	function scheduleSave(currentGame: QueensGame): void {
 		clearSaveTimer();
 		const serialized = currentGame.serialize();
 		saveTimer = setTimeout(() => {
@@ -122,17 +113,12 @@ export function createQueensController() {
 		postQueens({ type: 'complete', game: currentGame.serialize(), time });
 	}
 
-	function checkWin(): boolean {
-		const currentGame = get(game);
-		if (currentGame && currentGame.isSolved()) {
+	function checkWin(currentGame: QueensGame): boolean {
+		if (currentGame.isSolved()) {
 			recordCompletion(currentGame);
 			return true;
 		}
 		return false;
-	}
-
-	function setCurrentGame(currentGame: QueensGame | null): void {
-		syncGameState(currentGame);
 	}
 
 	async function load(): Promise<void> {
@@ -149,7 +135,7 @@ export function createQueensController() {
 		if (data?.game) {
 			try {
 				const currentGame = QueensGame.deserialize(data.game);
-				setCurrentGame(currentGame);
+				syncGameState(currentGame);
 
 				if (currentGame.isSolved()) {
 					won.set(true);
@@ -160,7 +146,7 @@ export function createQueensController() {
 					pausedTime.set(data.pausedTime);
 					currentGame.startTime = Date.now();
 					elapsedTime.set(get(pausedTime));
-					startTimer();
+					startTimer(currentGame);
 				}
 			} catch (error) {
 				console.error('Failed to load saved game', error);
@@ -179,8 +165,8 @@ export function createQueensController() {
 		won.set(false);
 		elapsedTime.set(0);
 		pausedTime.set(0);
-		setCurrentGame(currentGame);
-		startTimer();
+		syncGameState(currentGame);
+		startTimer(currentGame);
 		postQueens({ type: 'new', game: currentGame.serialize() });
 	}
 
@@ -197,8 +183,8 @@ export function createQueensController() {
 
 		currentGame.toggleCell(row, col);
 		syncGameState(currentGame);
-		if (checkWin()) return;
-		scheduleSave();
+		if (checkWin(currentGame)) return;
+		scheduleSave(currentGame);
 	}
 
 	function handleCellMouseDown(row: number, col: number, event: MouseEvent): void {
@@ -217,7 +203,7 @@ export function createQueensController() {
 		currentGame.setCross(row, col, !pressChangedBoard);
 		pressChangedBoard = true;
 		syncGameState(currentGame);
-		scheduleSave();
+		scheduleSave(currentGame);
 		return true;
 	}
 
@@ -236,7 +222,7 @@ export function createQueensController() {
 		if (currentGame && !get(won)) {
 			currentGame.undo();
 			syncGameState(currentGame);
-			scheduleSave();
+			scheduleSave(currentGame);
 		}
 	}
 
@@ -245,7 +231,7 @@ export function createQueensController() {
 		if (currentGame && !get(won)) {
 			currentGame.clear();
 			syncGameState(currentGame);
-			scheduleSave();
+			scheduleSave(currentGame);
 		}
 	}
 

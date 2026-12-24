@@ -25,6 +25,7 @@ vi.mock('$lib/words.server.ts', () => ({
 
 const store = await import('../src/lib/server/user');
 const { formatTime, getAverageTime } = await import('../src/routes/wordle-impossible/stats');
+const { ImpossibleGame } = await import('../src/routes/wordle-impossible/game');
 const wordle = await import('../src/routes/wordle/+page.server');
 const impossible = await import('../src/routes/wordle-impossible/+page.server');
 
@@ -542,6 +543,25 @@ describe('Input limits of the Wordle games', () => {
 			}
 		}
 		expect(await readStates()).toEqual([]);
+	});
+
+	it('uses five letters if the cookie has a different length', async () => {
+		for (const value of ['3', 'x', '']) {
+			cookies.set('wordle-length', value);
+			cookies.set('wordle-impossible-length', value);
+			expect((await loadWordle()).wordLength).toBe(5);
+			expect((await loadImpossible()).wordLength).toBe(5);
+		}
+	});
+
+	it('measures the time of an Impossible Wordle game until its end', async () => {
+		const game = new ImpossibleGame(undefined, WORDS);
+		const now = vi.spyOn(Date, 'now').mockReturnValue(game.startTime + 5000);
+		expect(game.getElapsedTime()).toBe(5000);
+		now.mockReturnValue(game.startTime + 7000);
+		for (const word of WORDS) if (!game.isOver()) game.enter(word);
+		now.mockReturnValue(game.startTime + 9000);
+		expect(game.getElapsedTime()).toBe(7000);
 	});
 
 	it('stops an Impossible Wordle game before the state is too large', async () => {

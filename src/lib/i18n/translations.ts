@@ -716,7 +716,6 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.nearbyDevicesDesc':
 			"Andere sessies op hetzelfde netwerk in de afgelopen 30 dagen. Dit kunnen familieleden, collega's of andere apparaten van jou zijn.",
 		'about.nearbyDevicesNone': 'Geen andere sessies gevonden op jouw netwerk.',
-		'about.nearbyDevicesSameIp': 'Zelfde netwerk',
 		'about.today': 'vandaag',
 		'about.yesterday': 'gisteren',
 		'about.daysAgo': 'dagen geleden',

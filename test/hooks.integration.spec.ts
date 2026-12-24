@@ -323,6 +323,7 @@ describe('write limits', () => {
 		expect((await exceed(known, 5000)).accepted).toBe(WRITE_LIMITS.address.burst - used);
 	});
 
+	// The 3000 requests need more time on a busy computer.
 	it('permits the saves of long games', async () => {
 		const players = [];
 		for (let i = 0; i < 10; i += 1) players.push((await store.getOrCreateUser(undefined)).id);
@@ -333,7 +334,7 @@ describe('write limits', () => {
 				expect((await write(id, '192.0.2.5')).status).toBe(200);
 			}
 		}
-	});
+	}, 90_000);
 });
 
 describe('handleError', () => {

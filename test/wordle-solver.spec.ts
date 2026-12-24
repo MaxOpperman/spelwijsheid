@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { getWordleWords } from '../src/lib/words.server';
+import { describe, it, expect, vi } from 'vitest';
+import { getSolverWords, getWordleWords } from '../src/lib/words.server';
 
 describe('Wordle Solver - ij digraph handling', () => {
 	describe('Known test words', () => {
@@ -191,5 +191,23 @@ describe('Wordle Solver - ij digraph handling', () => {
 				});
 			});
 		});
+	});
+});
+
+describe('default configuration', () => {
+	it('uses words of five letters', () => {
+		const words = getWordleWords();
+		expect(words).toEqual(getWordleWords({ locale: 'en-US', exactLength: 5 }));
+		expect(words.every((word) => word.length === 5)).toBe(true);
+	});
+
+	it('uses the English list without a locale, and also for an unknown locale with a warning', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const config = { exactLength: 4, splitIjDigraph: true };
+		const words = getSolverWords(config);
+		expect(warn).not.toHaveBeenCalled();
+		expect(getSolverWords({ ...config, locale: 'xx-XX' })).toEqual(words);
+		expect(warn).toHaveBeenCalledTimes(1);
+		warn.mockRestore();
 	});
 });
