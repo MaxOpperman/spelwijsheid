@@ -73,8 +73,13 @@ function openImpossible(
 
 /** The two games show the same grid and keyboard, but each game has its own data. */
 const GAMES = [
-	{ name: 'Wordle', open: openWordle },
-	{ name: 'Impossible Wordle', open: openImpossible }
+	// Wordle always has six guesses. The empty guesses are for the next rows.
+	{
+		name: 'Wordle',
+		open: openWordle,
+		toGuesses: (words: string[]) => [...words, ...Array(6).fill('')].slice(0, 6)
+	},
+	{ name: 'Impossible Wordle', open: openImpossible, toGuesses: (words: string[]) => words }
 ];
 
 const key = (name: string) => document.querySelector<HTMLButtonElement>(`[data-key="${name}"]`)!;
@@ -91,7 +96,7 @@ const currentRow = () => document.querySelector('.grid .row.current')!;
 /** The guess that the form sends */
 const formGuess = () => new FormData(document.querySelector('form')!).getAll('guess').join('');
 
-describe.each(GAMES)('$name grid', ({ open }) => {
+describe.each(GAMES)('$name grid', ({ open, toGuesses }) => {
 	it('shows each answer with a class and with text for a screen reader', () => {
 		open();
 		expect(rows()).toHaveLength(6);
@@ -129,8 +134,8 @@ describe.each(GAMES)('$name grid', ({ open }) => {
 	});
 
 	it('uses the word length', () => {
-		open({ wordLength: 4, guesses: Array(6).fill(''), answers: [] });
-		expect(rows().map((row) => letters(row).length)).toContain(4);
+		open({ wordLength: 4, guesses: toGuesses([]), answers: [] });
+		expect(rows().map((row) => letters(row).length)).toEqual(Array(6).fill(4));
 		expect(screen.getByRole('button', { name: '4', pressed: true })).toBeDefined();
 	});
 
@@ -144,7 +149,7 @@ describe.each(GAMES)('$name grid', ({ open }) => {
 	});
 });
 
-describe.each(GAMES)('$name keyboard', ({ open }) => {
+describe.each(GAMES)('$name keyboard', ({ open, toGuesses }) => {
 	it('shows the best known answer of each letter', () => {
 		open();
 		const states = Object.fromEntries(
@@ -163,7 +168,7 @@ describe.each(GAMES)('$name keyboard', ({ open }) => {
 	});
 
 	it('changes the state of a letter when a later answer is correct', () => {
-		open({ guesses: ['crane', 'rinse', '', '', '', ''], answers: ['_c__x', 'x___x'] });
+		open({ guesses: toGuesses(['crane', 'rinse']), answers: ['_c__x', 'x___x'] });
 		expect(key('r').getAttribute('aria-label')).toBe('r correct');
 		expect(key('r').classList.contains('exact')).toBe(true);
 	});
