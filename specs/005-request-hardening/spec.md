@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft. Priority: P1. Created: 2026-12-23.
+In progress. Priority: P1. Created: 2026-12-23. Implemented: 2026-12-24. One acceptance criterion is not verified, because it needs Docker. See "Validation".
 
 ## Context
 
@@ -58,9 +58,19 @@ As a developer, I can follow the README and submit all game forms over local HTT
 
 - FR-010 is easier after `004-privacy-data-lifecycle` removes the external stylesheets.
 
-## Open Questions
+## Decisions
 
-- [NEEDS CLARIFICATION: Does production run one app instance?] Compose defines one instance. For one instance, an in-memory limiter is sufficient. More instances need a shared store.
+- **Does production run one app instance?** Decision (2026-12-24): The recommendation is adopted. The limiter and the Pinpoint queue are in memory, because Compose defines one instance. More instances need a shared store. The maintainer confirms this in the pull request review.
+- **Write limits**: A session can send 100 writes at the same time, and 5 each second. An address can send 1000, and 50 each second. An address without a user can send 200, and 1 each second. The address limits are high, because a school or a proxy can put many players behind one address.
+- **Client address**: The server ignores forwarded headers without `ADDRESS_HEADER`. If it then gets a forwarded header, it writes a warning and stores no IP address for analytics. The address of a proxy would connect visitors who do not know each other.
+- **Styles**: The policy permits inline `style` attributes, because the components use them for calculated values, and an attribute cannot start a script. Style elements need a nonce or a hash. The confetti library adds one style element, and the policy contains its hash.
+- **Headers**: `adapter-node` sends static and prerendered files before the request hook. Thus `scripts/server.js` adds the headers to all responses. A prerendered page has its script policy in a `<meta>` element.
+- **User creation**: Only a valid write adds a user. A new Queens board without marks and a Spelwijze game without words are not stored for a visitor without a user. A reload then shows a different puzzle.
+
+### Known Limits
+
+- Two first writes at the same time from one new visitor without a cookie can add two users. The browser keeps the last cookie, and the retention task deletes a user without data.
+- The server does not delete old `game_states` rows with unknown locales. The app does not read them.
 
 ## Non-Goals
 
@@ -75,3 +85,35 @@ As a developer, I can follow the README and submit all game forms over local HTT
 - A test starts more Pinpoint generations than the limit. The number of simultaneous AI calls does not exceed the limit.
 - An e2e test finds no CSP violation on each route in light and dark mode.
 - The local Docker setup from the README can submit a Wordle guess.
+
+## Validation
+
+Validated on 2026-12-24 with the unit suite and the full e2e suite. The `production` project of the e2e suite uses a production build, `scripts/server.js`, and the values from `docker-compose.yml`.
+
+| Acceptance criterion                                        | Result       | Evidence                                                                                                                                                                                |
+| ----------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invalid input to each route does not return 500             | Met          | `test/api.integration.spec.ts`, `test/games-api.integration.spec.ts`, and `test/wordle-actions.integration.spec.ts` send invalid values and get 400.                                    |
+| 100 unknown paths add no user                               | Met          | `test/hooks.integration.spec.ts` counts the users. `test-e2e/production.spec.ts` opens all pages and gets no `uid` cookie.                                                              |
+| The write limit returns 429, and a second visitor continues | Met          | `test/hooks.integration.spec.ts` tests the session and address limits. The e2e test shows the message, and then plays again.                                                            |
+| Simultaneous AI calls stay below the limit                  | Met          | `test/pinpoint.integration.spec.ts` starts more generations than the limit with a simulated AI service.                                                                                 |
+| No CSP violation on each route in light and dark mode       | Met          | `test-e2e/csp.spec.ts` opens the 16 routes in both themes, with the development server and the production build.                                                                        |
+| The local Docker setup can submit a Wordle guess            | Not verified | Docker was not available. The production server accepted a guess over local HTTP with the same values. The `Docker image building check` workflow now submits a guess to the container. |
+
+### Open Work
+
+- [x] **FR-001 and FR-002**: Validate the input of each API route and form action.
+- [x] **FR-003 and FR-004**: Limit the size of each state, and permit only known keys. A user has a maximum of 21 states.
+- [x] **FR-005**: Add a user only at the first valid write.
+- [x] **FR-006 and FR-007**: Limit the writes for each session and address.
+- [x] **FR-008 and FR-009**: Limit the Pinpoint generations, the queue, and the length of a guess. Remove expired data.
+- [x] **FR-010 and FR-011**: Add the security headers and the Content Security Policy.
+- [x] **FR-012**: Set `ORIGIN` and `BODY_SIZE_LIMIT`. The deploy command stops without a valid `ORIGIN`.
+- [x] **FR-013**: Remove request data and error text from external sources from the logs.
+- [x] **FR-014**: Use `ADDRESS_HEADER` and `XFF_DEPTH` for a trusted proxy.
+- [ ] Make sure that the Docker workflow submits the Wordle guess in the pull request.
+
+### Actions for the Maintainer
+
+- Set the secret `ORIGIN` to the public address before the merge. Without it, the deployment stops, and the earlier version continues.
+- If the application is behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH`. See "Reverse proxy" in the root `README.md`.
+- Rebuild the runner, because `docker-compose.yml`, `runner/deploy.sh`, and `runner/sudoers` changed. See `runner/README.md`.
