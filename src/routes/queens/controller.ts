@@ -26,6 +26,11 @@ export function createQueensController() {
 	const leaderboard = writable<GameResult[]>([]);
 	const stats = derived(leaderboard, (results) => getStats(results));
 
+	/** The current mouse press put a cross in the cell below the mouse. */
+	let pressMadeCross = false;
+	/** The current mouse press or drag already changed the board. */
+	let pressChangedBoard = false;
+
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 	let intervalTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -160,9 +165,16 @@ export function createQueensController() {
 		postQueens({ type: 'new', game: currentGame.serialize() });
 	}
 
-	function handleCellClick(row: number, col: number): void {
+	function handleCellClick(row: number, col: number, event: MouseEvent): void {
 		const currentGame = get(game);
 		if (!currentGame || get(won)) return;
+
+		// The mouse press before this click already put a cross in the cell. A click
+		// from the keyboard has no mouse press, and its `detail` is 0.
+		if (event.detail > 0 && pressMadeCross) {
+			pressMadeCross = false;
+			return;
+		}
 
 		currentGame.toggleCell(row, col);
 		syncGameState(currentGame);
@@ -176,25 +188,24 @@ export function createQueensController() {
 
 		event.preventDefault();
 		isDragging.set(true);
+		pressChangedBoard = false;
+		pressMadeCross = crossEmptyCell(currentGame, row, col);
+	}
 
-		const cell = currentGame.puzzle.board[row][col];
-		if (cell.state === 'empty') {
-			currentGame.setCross(row, col);
-			syncGameState(currentGame);
-			scheduleSave();
-		}
+	/** Put a cross in an empty cell. The result is false if the cell is not empty. */
+	function crossEmptyCell(currentGame: QueensGame, row: number, col: number): boolean {
+		if (currentGame.puzzle.board[row][col].state !== 'empty') return false;
+		currentGame.setCross(row, col, !pressChangedBoard);
+		pressChangedBoard = true;
+		syncGameState(currentGame);
+		scheduleSave();
+		return true;
 	}
 
 	function handleCellMouseEnter(row: number, col: number): void {
 		const currentGame = get(game);
 		if (!currentGame || get(won) || !get(isDragging)) return;
-
-		const cell = currentGame.puzzle.board[row][col];
-		if (cell.state === 'empty') {
-			currentGame.setCross(row, col);
-			syncGameState(currentGame);
-			scheduleSave();
-		}
+		crossEmptyCell(currentGame, row, col);
 	}
 
 	function handleMouseUp(): void {

@@ -427,15 +427,13 @@ export class QueensGame {
 	}
 
 	/**
-	 * Set a cell to cross state (for drag operation)
+	 * Set a cell to cross state (for a mouse press or a drag operation). One drag
+	 * operation is one move, so only its first cross starts a new move.
 	 */
-	setCross(row: number, col: number) {
+	setCross(row: number, col: number, startsMove: boolean) {
 		const cell = this.puzzle.board[row][col];
 		if (cell.state === 'empty') {
-			// Only save state if this is the first move in a drag operation
-			if (this.history.length === 0 || this.moves === 0) {
-				this.saveState();
-			}
+			if (startsMove) this.saveState();
 			cell.state = 'cross';
 			this.moves++;
 			// Create deep copy of board to trigger Svelte reactivity
@@ -495,7 +493,8 @@ export class QueensGame {
 	}
 
 	/**
-	 * Serialize game state
+	 * Serialize game state. Each region is one character in base 36, because the boards
+	 * with a size of 11 and 12 have regions above 9.
 	 */
 	serialize(): string {
 		const boardState = this.puzzle.board
@@ -511,7 +510,7 @@ export class QueensGame {
 			.join(',');
 
 		const regions = this.puzzle.board
-			.map((row) => row.map((cell) => cell.region).join(''))
+			.map((row) => row.map((cell) => cell.region.toString(36)).join(''))
 			.join(',');
 
 		return `${this.puzzle.size}|${boardState}|${regions}|${this.startTime}|${this.moves}`;
@@ -527,6 +526,15 @@ export class QueensGame {
 		const boardRows = boardState.split(',');
 		const regionRows = regionsStr.split(',');
 
+		// An old version saved the regions 10 and 11 as two characters. It is not possible to
+		// find the regions of such a board, and a board without all regions has no solution.
+		if (
+			regionRows.some((row) => row.length !== size) ||
+			new Set(regionRows.join('')).size !== size
+		) {
+			throw new Error('The saved regions are not valid');
+		}
+
 		const board: Cell[][] = [];
 		for (let row = 0; row < size; row++) {
 			const rowCells: Cell[] = [];
@@ -540,7 +548,7 @@ export class QueensGame {
 					row,
 					col,
 					state,
-					region: parseInt(regionRows[row][col])
+					region: parseInt(regionRows[row][col], 36)
 				});
 			}
 			board.push(rowCells);

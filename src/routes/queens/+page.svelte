@@ -74,7 +74,7 @@
 						class:has-queen={cell.state === 'queen'}
 						class:invalid-queen={invalid}
 						style="background-color: {color}"
-						onclick={() => handleCellClick(rowIndex, colIndex)}
+						onclick={(e) => handleCellClick(rowIndex, colIndex, e)}
 						onmousedown={(e) => handleCellMouseDown(rowIndex, colIndex, e)}
 						onmouseenter={() => handleCellMouseEnter(rowIndex, colIndex)}
 						role="gridcell"

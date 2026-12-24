@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkWin, generatePuzzle } from '../src/routes/queens/game';
+import { checkWin, generatePuzzle, QueensGame } from '../src/routes/queens/game';
 
 /** Replace Math.random with a repeatable generator (mulberry32). */
 function seedRandom(seed: number): void {
@@ -36,5 +36,29 @@ describe('generatePuzzle', () => {
 	it.each([3, 13])('generates a difficult 12-size board without a long delay (seed %i)', (seed) => {
 		seedRandom(seed);
 		expectSolved(12);
+	});
+});
+
+describe('saved board', () => {
+	it.each([6, 10, 11, 12])('keeps the regions and the marks of a %i-size board', (size) => {
+		const game = new QueensGame(generatePuzzle(size));
+		game.toggleCell(0, 0);
+		game.toggleCell(size - 1, size - 1);
+		game.toggleCell(size - 1, size - 1);
+
+		const loaded = QueensGame.deserialize(game.serialize());
+
+		expect(loaded.puzzle.board).toEqual(game.puzzle.board);
+		expect(loaded.moves).toBe(3);
+	});
+
+	it('rejects a large board of an old version, because its regions are not clear', () => {
+		const { board } = generatePuzzle(12);
+		const cells = Array(12).fill('0'.repeat(12)).join(',');
+		const joined = board.map((row) => row.map((cell) => cell.region).join(''));
+		// The old version loaded only the first 12 characters, and saved them again.
+		for (const regions of [joined, joined.map((row) => row.slice(0, 12))]) {
+			expect(() => QueensGame.deserialize(`12|${cells}|${regions.join(',')}|0|1`)).toThrow();
+		}
 	});
 });
