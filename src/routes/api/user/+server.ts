@@ -16,7 +16,7 @@ const APP_COOKIES = [
 export const DELETE: RequestHandler = async ({ locals, cookies }) => {
 	forgetPlayer(locals.uid);
 	await deleteUser(locals.uid);
-	// `hooks.server.ts` sets the session cookies again before this handler runs.
+	// `hooks.server.ts` can set the session cookies again before this handler runs.
 	// The last operation applies, so the browser removes them.
 	for (const name of APP_COOKIES) cookies.delete(name, { path: '/' });
 	return json({ ok: true });

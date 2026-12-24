@@ -1,3 +1,4 @@
+import { LOCALES } from '$lib/stores/locale';
 import type { StateSchema } from '$lib/server/games/store';
 import {
 	isInteger,
@@ -24,6 +25,10 @@ export interface SpelwijzeState {
 }
 
 const MAX_CHARS = 10;
+/** The app selects letters for a maximum of 65 words, or a fixed set with less than 500. */
+const MAX_FOUND_WORDS = 1000;
+const MAX_ID_LENGTH = 64;
+const WORD_PATTERN = /^\S{1,64}$/u;
 /** An empty string, one letter, or the two letters of the Dutch ij. */
 const CHAR_PATTERN = /^(\p{L}|ij)?$/u;
 
@@ -33,9 +38,10 @@ function parse(value: Fields): SpelwijzeState | null {
 	const { gameId, chars, foundWords, gameStarted, gameComplete, gamePaused } = value;
 	const { score, timeStarted, pausedTime, pauseStartTime, elapsedTime } = value;
 
-	if (typeof gameId !== 'string' || !gameId) return null;
+	if (typeof gameId !== 'string' || !gameId || gameId.length > MAX_ID_LENGTH) return null;
 	if (!isStringArray(chars, CHAR_PATTERN) || chars.length > MAX_CHARS) return null;
-	if (!chars[0] || !isStringArray(foundWords, /./)) return null;
+	if (!chars[0] || !isStringArray(foundWords, WORD_PATTERN)) return null;
+	if (foundWords.length > MAX_FOUND_WORDS) return null;
 	if (typeof gameStarted !== 'boolean' || typeof gameComplete !== 'boolean') return null;
 	if (typeof gamePaused !== 'boolean' || !isInteger(score)) return null;
 	if (!isTimeOrNull(timeStarted) || !isTimeOrNull(pauseStartTime)) return null;
@@ -54,6 +60,11 @@ function parse(value: Fields): SpelwijzeState | null {
 		pauseStartTime,
 		elapsedTime
 	};
+}
+
+/** Check if the player started the game. */
+export function hasProgress(state: SpelwijzeState): boolean {
+	return state.gameStarted || state.gamePaused || state.gameComplete || state.foundWords.length > 0;
 }
 
 /**
@@ -82,6 +93,8 @@ function parseOld(value: unknown): SpelwijzeState | null {
 export const spelwijzeSchema: StateSchema<SpelwijzeState> = {
 	game: 'spelwijze',
 	version: 1,
+	keys: LOCALES.map(({ value }) => value),
+	maxBytes: 32 * 1024,
 	parse,
 	parseOld
 };

@@ -3,15 +3,16 @@
 	import { invalidate } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { capitalizeFirstChar } from '$lib/utils';
-	import type { PageData } from './$types';
+	import type { ActionData, PageData } from './$types';
 	import { t } from '$lib/i18n';
 	import LoadingState from '$lib/components/LoadingState.svelte';
 
 	interface Props {
 		data: PageData;
+		form: ActionData;
 	}
 
-	let { data = $bindable() }: Props = $props();
+	let { data = $bindable(), form }: Props = $props();
 
 	let guessValue = $state('');
 	let isGuessing = $state(false);
@@ -56,7 +57,9 @@
 	</div>
 	<h1>Pinpoint</h1>
 	<p class="subtitle">{$t('pinpoint.subtitle')}</p>
-	{#if data.generationFailed}
+	{#if form && 'queueFull' in form}
+		<p class="generation-error" role="alert">{$t('pinpoint.queueFull')}</p>
+	{:else if data.generationFailed}
 		<p class="generation-error" role="alert">{$t('pinpoint.generationError')}</p>
 	{/if}
 
@@ -143,6 +146,7 @@
 				<input
 					type="text"
 					name="guess"
+					maxlength="100"
 					bind:value={guessValue}
 					bind:this={guessInput}
 					use:focusInput

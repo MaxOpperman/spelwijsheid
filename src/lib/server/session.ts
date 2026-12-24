@@ -1,4 +1,4 @@
-/** Name of the persistent user-identifier cookie. */
+/** Name of the persistent user-identifier cookie. Only a visitor with stored data has it. */
 export const UID_COOKIE = 'uid';
 
 /** Readable cookie mirroring the saved theme, used by the inline theme script. */

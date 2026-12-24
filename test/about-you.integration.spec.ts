@@ -10,6 +10,8 @@ const { dbProxy, setReal } = createDbProxy();
 vi.mock('$lib/server/db', () => ({ db: dbProxy }));
 vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
+vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/paths', () => ({ base: '' }));
 
 const store = await import('../src/lib/server/user');
 const { load } = await import('../src/routes/about/you/+page.server');
@@ -97,7 +99,17 @@ describe('/about/you load', () => {
 		expect(data.nearbyDevices).toEqual([]);
 	});
 
-	it('rejects a request without a user', async () => {
-		await expect(loadPage(undefined)).rejects.toMatchObject({ status: 401 });
+	it('shows no data to a visitor without a user', async () => {
+		expect(await loadPage(undefined)).toEqual({ user: null, matchedUsers: [], nearbyDevices: [] });
+	});
+
+	it('hides an old time zone and locale that cannot format a date', async () => {
+		const me = await createVisitor({ timezone: 'Not/AZone', locale: 'x' });
+		expect((await loadPage(me)).user).toMatchObject({ timezone: null, locale: null });
+		const valid = await createVisitor({ timezone: 'Europe/Amsterdam', locale: 'nl-NL' });
+		expect((await loadPage(valid)).user).toMatchObject({
+			timezone: 'Europe/Amsterdam',
+			locale: 'nl-NL'
+		});
 	});
 });

@@ -1,4 +1,5 @@
 import { applyRetention } from './data-lifecycle';
+import { describeError } from './log';
 
 /** Two runs each day, so one failed run does not break the daily rule. */
 export const RETENTION_INTERVAL_MS = 12 * 60 * 60 * 1000;
@@ -11,7 +12,7 @@ async function run(): Promise<void> {
 		);
 	} catch (error) {
 		// The next run tries again.
-		console.error('Retention task failed:', error);
+		console.error(`Retention task failed: ${describeError(error)}`);
 	}
 }
 

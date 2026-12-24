@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
-import { gameResults, gameStates, users } from '../src/lib/server/db/schema';
+import { gameResults, gameStates, users, type User } from '../src/lib/server/db/schema';
 import { generatePuzzle, QueensGame, type SavedBoard } from '../src/routes/queens/game';
 import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
@@ -8,13 +8,18 @@ import { createDbProxy } from './helpers/db-mock';
 const { dbProxy, setReal } = createDbProxy();
 vi.mock('$lib/server/db', () => ({ db: dbProxy }));
 vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
+vi.mock('$env/dynamic/private', () => ({ env: {} }));
+vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/paths', () => ({ base: '' }));
 
 const spelwijze = await import('../src/routes/api/games/spelwijze/+server');
 const queens = await import('../src/routes/api/games/queens/+server');
 
 let client: PGlite;
 let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
+let user: User;
 let uid: string;
+let cookies: Map<string, string>;
 
 beforeAll(async () => {
 	({ client, db } = await createMigratedDb());
@@ -27,14 +32,20 @@ afterAll(async () => {
 
 beforeEach(async () => {
 	await client.exec('TRUNCATE TABLE users CASCADE;');
-	[{ id: uid }] = await db.insert(users).values({}).returning();
+	[user] = await db.insert(users).values({}).returning();
+	uid = user.id;
+	cookies = new Map();
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
-function makeEvent(body?: unknown, query = '') {
+function makeEvent(body?: unknown, query = '', locals: App.Locals = { uid, user }) {
 	const text = typeof body === 'string' ? body : JSON.stringify(body);
 	return {
-		locals: { uid },
+		locals,
+		cookies: {
+			get: (name: string) => cookies.get(name),
+			set: (name: string, value: string) => cookies.set(name, value)
+		},
 		url: new URL(`http://localhost/${query}`),
 		request: new Request('http://localhost/', { method: 'POST', body: text })
 	} as never;
@@ -77,6 +88,49 @@ describe('/api/games/spelwijze', () => {
 			expect(await db.select().from(gameStates)).toEqual([]);
 		}
 	);
+
+	it.each([
+		{ ...state, foundWords: Array(1001).fill('ab') },
+		{ ...state, foundWords: Array(1000).fill('é'.repeat(30)) },
+		{ ...state, foundWords: ['x'.repeat(65)] },
+		{ ...state, foundWords: ['a b'] },
+		{ ...state, gameId: 'x'.repeat(65) },
+		{ ...state, elapsedTime: 1e300 }
+	])('rejects a state above a limit (%#)', async (body) => {
+		expect(await post(spelwijze, body)).toBe(400);
+		expect(await db.select().from(gameStates)).toEqual([]);
+	});
+
+	it('rejects a locale that the app does not support', async () => {
+		for (const locale of ['', 'xx-XX', 'nl-nl', 'x'.repeat(5000)]) {
+			const query = `?locale=${locale}`;
+			expect((await spelwijze.POST(makeEvent(state, query))).status).toBe(400);
+			expect((await spelwijze.GET(makeEvent('', query))).status).toBe(400);
+		}
+		expect(await db.select().from(gameStates)).toEqual([]);
+	});
+
+	it('adds a user for a new visitor only after the start of the game', async () => {
+		const locals: App.Locals = { uid: crypto.randomUUID() };
+		const send = async (body: object) => (await spelwijze.POST(makeEvent(body, '', locals))).status;
+		const notStarted = { ...state, foundWords: [], gameStarted: false };
+
+		expect(await send(notStarted)).toBe(200);
+		expect(cookies.size).toBe(0);
+		expect(await db.select().from(users)).toHaveLength(1);
+
+		expect(await send({ ...notStarted, gameStarted: true })).toBe(200);
+		expect(cookies.get('uid')).toBe(locals.uid);
+		expect(await db.select().from(users)).toHaveLength(2);
+		expect(await db.select().from(gameStates)).toMatchObject([{ userId: locals.uid }]);
+	});
+
+	it.each(['gamePaused', 'gameComplete'])('adds a user for a game with %s', async (field) => {
+		const locals: App.Locals = { uid: crypto.randomUUID() };
+		const body = { ...state, foundWords: [], gameStarted: false, [field]: true };
+		await spelwijze.POST(makeEvent(body, '', locals));
+		expect(await db.select().from(users)).toHaveLength(2);
+	});
 
 	it('does not open a completed game again, but accepts a new game', async () => {
 		expect(await post(spelwijze, state)).toBe(200);
@@ -128,6 +182,31 @@ describe('/api/games/queens', () => {
 		expect(await post(queens, { type: 'save', game: started })).toBe(200);
 		expect(await post(queens, { type: 'new', game: empty })).toBe(200);
 		expect(await load(queens)).toEqual({ ...NO_GAME, game: started, pausedTime: 7.5 });
+	});
+
+	it('adds a user for a new visitor only after the first mark', async () => {
+		const { empty, started, solved } = createBoards();
+		const locals: App.Locals = { uid: crypto.randomUUID() };
+		const send = async (body: object) => (await queens.POST(makeEvent(body, '', locals))).status;
+
+		expect(await send({ type: 'new', game: empty })).toBe(200);
+		expect(await send({ type: 'save', game: empty, pausedTime: 3 })).toBe(200);
+		expect(await send({ type: 'complete', game: solved, time: 3 })).toBe(409);
+		expect(await (await queens.GET(makeEvent('', '', locals))).json()).toEqual(NO_GAME);
+		expect(cookies.size).toBe(0);
+		expect(await db.select().from(users)).toHaveLength(1);
+
+		expect(await send({ type: 'save', game: started })).toBe(200);
+		expect(cookies.get('uid')).toBe(locals.uid);
+		expect(await send({ type: 'complete', game: solved, time: 3 })).toBe(200);
+		expect(await readResults()).toMatchObject([{ userId: locals.uid }]);
+	});
+
+	it('rejects a body above the size limit', async () => {
+		const { empty } = createBoards();
+		const body = { type: 'new', game: empty, extra: 'x'.repeat(5000) };
+		expect(await post(queens, body)).toBe(400);
+		expect(await db.select().from(gameStates)).toEqual([]);
 	});
 
 	it('keeps the regions of the largest board', async () => {

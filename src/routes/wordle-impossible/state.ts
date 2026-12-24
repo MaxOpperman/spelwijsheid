@@ -1,7 +1,8 @@
 import type { StateSchema } from '$lib/server/games/store';
 import { isInteger, isStringArray, type Fields } from '$lib/server/games/validate';
 import { isUuid } from '$lib/server/uuid';
-import type { ImpossibleState } from './game.ts';
+import { WORD_LENGTHS } from '$lib/server/word-games';
+import { MAX_GUESSES, type ImpossibleState } from './game.ts';
 
 /** The state of an Impossible Wordle game. The game has no answer before the win. */
 export function impossibleSchema(wordLength: number): StateSchema<ImpossibleState> {
@@ -12,7 +13,7 @@ export function impossibleSchema(wordLength: number): StateSchema<ImpossibleStat
 	function parse({ id, startTime, endTime, guesses, answers }: Fields): ImpossibleState | null {
 		if (!isUuid(id) || !isInteger(startTime)) return null;
 		if (!isStringArray(guesses, wordPattern) || !isStringArray(answers, answerPattern)) return null;
-		if (guesses.length !== answers.length) return null;
+		if (guesses.length !== answers.length || guesses.length > MAX_GUESSES) return null;
 		// Only the last guess can be correct. The end time must agree with it.
 		if (answers.slice(0, -1).includes(correct)) return null;
 		if (answers.at(-1) === correct) {
@@ -42,5 +43,12 @@ export function impossibleSchema(wordLength: number): StateSchema<ImpossibleStat
 		});
 	}
 
-	return { game: 'wordle-impossible', version: 1, parse, parseOld };
+	return {
+		game: 'wordle-impossible',
+		version: 1,
+		keys: WORD_LENGTHS.map(String),
+		maxBytes: 16 * 1024,
+		parse,
+		parseOld
+	};
 }
