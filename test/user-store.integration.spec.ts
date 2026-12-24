@@ -16,11 +16,16 @@ vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
 // analytics.ts (pulled in transitively) imports the SvelteKit `$env` virtual
 // module, which has no resolver in the plain node test environment.
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
+vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/paths', () => ({ base: '' }));
 
 // Import the module under test *after* the mock is registered.
 const store = await import('../src/lib/server/user');
-const { setConsent } = await import('../src/lib/server/data-lifecycle');
-const { updateAnalytics } = await import('../src/lib/server/analytics-fields');
+const { setConsent } = await import('../src/lib/server/consent');
+const { coupleInstance } = await import('../src/lib/server/identity-matching');
+const { getEffectivePreferences, updatePreferences } =
+	await import('../src/lib/server/preferences');
+const { recordVisit, updateAnalytics } = await import('../src/lib/server/analytics-fields');
 
 let client: PGlite;
 let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
@@ -75,14 +80,14 @@ describe('getOrCreateUser', () => {
 describe('user preferences', () => {
 	it('persists dark mode', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setDarkMode(user.id, true);
+		await updatePreferences(user.id, { darkMode: true });
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.darkMode).toBe(true);
 	});
 
 	it('persists locale', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setLocale(user.id, 'nl-NL');
+		await updatePreferences(user.id, { locale: 'nl-NL' });
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.locale).toBe('nl-NL');
 	});
@@ -135,7 +140,7 @@ describe('functional preferences', () => {
 
 	it('persists functional preferences', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setFunctionalPreferences(user.id, {
+		await updatePreferences(user.id, {
 			timezone: 'Europe/Amsterdam',
 			reducedMotion: true,
 			highContrast: true,
@@ -152,7 +157,7 @@ describe('functional preferences', () => {
 
 	it('ignores an empty preferences patch', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.setFunctionalPreferences(user.id, {});
+		await updatePreferences(user.id, {});
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.soundEnabled).toBe(true);
 	});
@@ -164,8 +169,8 @@ describe('engagement tracking', () => {
 		expect(user.visitCount).toBe(0);
 		expect(user.lastActiveAt).toBeNull();
 		await setConsent(user.id, { functional: true, analytics: true });
-		await store.recordVisit(user.id);
-		await store.recordVisit(user.id);
+		await recordVisit(user.id);
+		await recordVisit(user.id);
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.visitCount).toBe(2);
 		expect(again.lastActiveAt).toBeInstanceOf(Date);
@@ -173,7 +178,7 @@ describe('engagement tracking', () => {
 
 	it('does not record a visit without consent', async () => {
 		const user = await store.getOrCreateUser(undefined);
-		await store.recordVisit(user.id);
+		await recordVisit(user.id);
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.visitCount).toBe(0);
 		expect(again.lastActiveAt).toBeNull();
@@ -217,13 +222,13 @@ describe('cross-instance coupling', () => {
 		const u = await store.getOrCreateUser(undefined);
 		await setConsent(u.id, { functional: true, analytics: true });
 		await patchUser(u.id, { ...DESKTOP, ...signals });
-		await store.coupleInstance(u.id);
+		await coupleInstance(u.id);
 		return u.id;
 	}
 
 	it('couples two instances with an identical fingerprint (strong) and shares preferences', async () => {
 		const aId = await makeInstance();
-		await store.setDarkMode(aId, true);
+		await updatePreferences(aId, { darkMode: true });
 
 		const bId = await makeInstance();
 
@@ -254,7 +259,7 @@ describe('cross-instance coupling', () => {
 
 	it('weak-matches same IP + device without propagating preferences', async () => {
 		const aId = await makeInstance();
-		await store.setDarkMode(aId, true);
+		await updatePreferences(aId, { darkMode: true });
 
 		// Same IP / OS / browser / device type, but a different screen -> different
 		// fingerprint, so this can only be a weak match.
@@ -271,7 +276,7 @@ describe('cross-instance coupling', () => {
 	it('does not couple instances without analytics consent', async () => {
 		const u = await store.getOrCreateUser(undefined);
 		await patchUser(u.id, DESKTOP);
-		await store.coupleInstance(u.id);
+		await coupleInstance(u.id);
 		const after = await store.getOrCreateUser(u.id);
 		expect(after.identityId).toBeNull();
 		expect(after.matchConfidence).toBeNull();
@@ -318,7 +323,7 @@ describe('cross-instance coupling', () => {
 		const before = await store.getOrCreateUser(bId);
 		await patchUser(aId, { fingerprintHash: null, ip: null });
 
-		await store.coupleInstance(bId);
+		await coupleInstance(bId);
 
 		const after = await store.getOrCreateUser(bId);
 		expect(after.identityId).toBe(before.identityId);
@@ -331,7 +336,7 @@ describe('cross-instance coupling', () => {
 		expect(await countIdentities()).toBe(2);
 		await patchUser(bId, DESKTOP);
 
-		await store.coupleInstance(bId);
+		await coupleInstance(bId);
 
 		const b = await store.getOrCreateUser(bId);
 		expect(b.identityId).toBe((await store.getOrCreateUser(aId)).identityId);
@@ -361,7 +366,7 @@ describe('cross-instance coupling', () => {
 		const bId = await makeInstance();
 		beforeLink(() => setConsent(bId, { functional: true, analytics: false }));
 
-		await store.coupleInstance(bId);
+		await coupleInstance(bId);
 
 		const b = await store.getOrCreateUser(bId);
 		expect(b.identityId).toBeNull();
@@ -377,7 +382,7 @@ describe('cross-instance coupling', () => {
 		await patchUser(bId, DESKTOP);
 		beforeLink(() => setConsent(aId, { functional: true, analytics: false }));
 
-		await store.coupleInstance(bId);
+		await coupleInstance(bId);
 
 		const b = await store.getOrCreateUser(bId);
 		expect(b.identityId).toBe(ownIdentity);
@@ -411,7 +416,7 @@ describe('cross-instance coupling', () => {
 			})
 		);
 
-		await store.coupleInstance(id);
+		await coupleInstance(id);
 
 		const after = await store.getOrCreateUser(id);
 		expect(after.fingerprintHash).toBeNull();
@@ -487,22 +492,22 @@ describe('cross-instance coupling', () => {
 
 		it('replace the own preferences of a strong match', async () => {
 			const user = await matchWith({ ...SHARED, prefsUpdatedAt: new Date() });
-			expect(await store.getEffectivePreferences(user)).toEqual(SHARED);
-			await store.coupleInstance(user.id);
+			expect(await getEffectivePreferences(user)).toEqual(SHARED);
+			await coupleInstance(user.id);
 			expect(await store.getOrCreateUser(user.id)).toMatchObject(SHARED);
 		});
 
 		it('do not replace a preference if they have no value for it', async () => {
 			const user = await matchWith({ ...NONE, prefsUpdatedAt: new Date() });
-			expect(await store.getEffectivePreferences(user)).toEqual(OWN);
-			await store.coupleInstance(user.id);
+			expect(await getEffectivePreferences(user)).toEqual(OWN);
+			await coupleInstance(user.id);
 			expect(await store.getOrCreateUser(user.id)).toMatchObject(OWN);
 		});
 
 		it('come from the first instance that has a strong match', async () => {
 			const user = await matchWith({ ...NONE, prefsUpdatedAt: null });
-			expect(await store.getEffectivePreferences(user)).toEqual(OWN);
-			await store.coupleInstance(user.id);
+			expect(await getEffectivePreferences(user)).toEqual(OWN);
+			await coupleInstance(user.id);
 			const [identity] = await db.select().from(identities);
 			expect(identity).toMatchObject({ ...OWN, prefsUpdatedAt: expect.any(Date) });
 		});
@@ -510,22 +515,22 @@ describe('cross-instance coupling', () => {
 		it('do not apply to a weak match or after the end of the identity', async () => {
 			const user = await matchWith({ ...SHARED, prefsUpdatedAt: new Date() });
 			const weak = { ...user, matchConfidence: 'weak' };
-			expect(await store.getEffectivePreferences(weak)).toEqual(OWN);
-			expect(await store.getEffectivePreferences({ ...user, identityId: null })).toEqual(OWN);
+			expect(await getEffectivePreferences(weak)).toEqual(OWN);
+			expect(await getEffectivePreferences({ ...user, identityId: null })).toEqual(OWN);
 			await db.delete(identities);
-			expect(await store.getEffectivePreferences(user)).toEqual(OWN);
+			expect(await getEffectivePreferences(user)).toEqual(OWN);
 		});
 
 		it('get each change of a member', async () => {
 			const user = await matchWith({ ...NONE, prefsUpdatedAt: null });
-			await store.updatePreferences(user.id, { ...SHARED, timezone: 'Europe/Paris' });
+			await updatePreferences(user.id, { ...SHARED, timezone: 'Europe/Paris' });
 			const [identity] = await db.select().from(identities);
 			expect(identity).toMatchObject({ ...SHARED, prefsUpdatedAt: expect.any(Date) });
 		});
 
 		it('do not change if a member changes only its time zone', async () => {
 			const user = await matchWith({ ...NONE, prefsUpdatedAt: null });
-			await store.updatePreferences(user.id, { timezone: 'Europe/Paris' });
+			await updatePreferences(user.id, { timezone: 'Europe/Paris' });
 			const [identity] = await db.select().from(identities);
 			expect(identity).toMatchObject({ ...NONE, prefsUpdatedAt: null });
 		});

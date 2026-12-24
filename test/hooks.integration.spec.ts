@@ -12,6 +12,7 @@ vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 vi.mock('$app/paths', () => ({ base: '' }));
 vi.mock('$app/environment', () => ({
+	browser: false,
 	get building() {
 		return environment.building;
 	},
@@ -23,7 +24,8 @@ vi.mock('$app/environment', () => ({
 const { handle, handleError, init } = await import('../src/hooks.server');
 const store = await import('../src/lib/server/user');
 const { WRITE_LIMITS } = await import('../src/lib/server/rate-limit');
-const { setConsent } = await import('../src/lib/server/data-lifecycle');
+const { setConsent } = await import('../src/lib/server/consent');
+const { updatePreferences } = await import('../src/lib/server/preferences');
 const { RETENTION_INTERVAL_MS, startRetentionSchedule } =
 	await import('../src/lib/server/retention-schedule');
 
@@ -143,7 +145,7 @@ describe('handle', () => {
 	it('captures analytics data for a visitor with consent', async () => {
 		const { id } = await store.getOrCreateUser(undefined);
 		await setConsent(id, { functional: true, analytics: true });
-		await store.setDarkMode(id, true);
+		await updatePreferences(id, { darkMode: true });
 		const { cookies, run } = request('/', id);
 
 		await run();

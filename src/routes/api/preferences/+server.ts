@@ -1,8 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { parsePreferences } from '$lib/server/preferences';
+import { parsePreferences, updatePreferences } from '$lib/server/preferences';
 import { readJson } from '$lib/server/request-body';
 import { THEME_COOKIE, themeCookieOptions } from '$lib/server/session';
-import { updatePreferences } from '$lib/server/user';
 import { ensureUser } from '$lib/server/visitor';
 
 export const POST: RequestHandler = async (event) => {

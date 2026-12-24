@@ -21,6 +21,7 @@ vi.mock('maxmind', () => ({ default: { open: openGeoDatabase } }));
 
 const store = await import('../src/lib/server/user');
 const lifecycle = await import('../src/lib/server/data-lifecycle');
+const { setConsent } = await import('../src/lib/server/consent');
 const { ANALYTICS_FIELDS, ANALYTICS_RESET, updateAnalytics } =
 	await import('../src/lib/server/analytics-fields');
 const { captureAnalytics } = await import('../src/lib/server/analytics-capture');
@@ -72,7 +73,7 @@ function analyticsOf(user: User | undefined) {
 /** Create a consented visitor that has a value in each analytics field. */
 async function createFullVisitor(patch: Partial<User> = {}): Promise<User> {
 	const { id } = await store.getOrCreateUser(undefined);
-	await lifecycle.setConsent(id, { functional: true, analytics: true });
+	await setConsent(id, { functional: true, analytics: true });
 	const [identity] = await db.insert(identities).values({}).returning();
 	const samples = { number: 7, string: 'value', boolean: true, date: new Date() };
 	const columns = getTableColumns(users);
@@ -171,7 +172,7 @@ describe('withdrawal of consent', () => {
 		const first = await createFullVisitor();
 		await createFullVisitor({ identityId: first.identityId });
 
-		await lifecycle.setConsent(first.id, { functional: true, analytics: false });
+		await setConsent(first.id, { functional: true, analytics: false });
 
 		// Only the unused identity of the second visitor has no member.
 		const remaining = await db
@@ -183,13 +184,13 @@ describe('withdrawal of consent', () => {
 
 	it('does nothing for a visitor that does not exist', async () => {
 		const id = '11111111-1111-1111-1111-111111111111';
-		await lifecycle.setConsent(id, { functional: true, analytics: false });
+		await setConsent(id, { functional: true, analytics: false });
 		expect(await readUser(id)).toBeUndefined();
 	});
 
 	it('stays complete if a capture started before it and ends after it', async () => {
 		const { id } = await store.getOrCreateUser(undefined);
-		await lifecycle.setConsent(id, { functional: true, analytics: true });
+		await setConsent(id, { functional: true, analytics: true });
 		const user = (await readUser(id))!;
 		let openDatabase = (_reader: unknown) => {};
 		openGeoDatabase.mockReturnValueOnce(new Promise((resolve) => (openDatabase = resolve)));
@@ -203,7 +204,7 @@ describe('withdrawal of consent', () => {
 		expect(await countIdentities()).toBe(0);
 
 		// The same capture stores data if the visitor has consent.
-		await lifecycle.setConsent(id, { functional: true, analytics: true });
+		await setConsent(id, { functional: true, analytics: true });
 		await captureAnalytics(requestEvent(id, user).event, id);
 		expect(await readUser(id)).toMatchObject({
 			ip: '203.0.113.7',
@@ -240,7 +241,7 @@ describe('withdrawal of consent', () => {
 
 	it('ignores device signals of a request that started before it', async () => {
 		const user = await createFullVisitor();
-		await lifecycle.setConsent(user.id, { functional: true, analytics: false });
+		await setConsent(user.id, { functional: true, analytics: false });
 
 		// `user` still has the consent from the start of the request.
 		await deviceRoute.POST(requestEvent(user.id, user, { screenW: 1920 }).event);
