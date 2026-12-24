@@ -21,7 +21,7 @@ This folder contains one specification for each feature or improvement. Each spe
 | [006 Delivery and supply chain](006-delivery-supply-chain/spec.md)       | Security             | P1 / P2  | Partially complete |
 | [007 Game state integrity](007-game-state-integrity/spec.md)             | Refactor and defects | P1 / P2  | Partially complete |
 | [008 Server structure and tests](008-server-structure-and-tests/spec.md) | Refactor             | P2       | Partially complete |
-| [009 Word list delivery](009-word-list-delivery/spec.md)                 | Refactor             | P2       | Draft              |
+| [009 Word list delivery](009-word-list-delivery/spec.md)                 | Refactor             | P2       | Complete           |
 
 ## Recommended Order
 
