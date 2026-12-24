@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Priority: P2. Created: 2026-12-23. Updated: 2026-12-24. All requirements (FR-001 to FR-013) are implemented. The verification of the CI jobs on GitHub is open. See "Open Work".
+Complete. Priority: P2. Created: 2026-12-23. Updated: 2026-12-24. All requirements (FR-001 to FR-013) are implemented. See "Validation".
 
 ## Context
 
@@ -78,13 +78,13 @@ As a maintainer, I know that a failed e2e test shows a real defect.
 
 Validated on 2026-12-24 for all requirements.
 
-| Acceptance criterion                                                       | Result      | Evidence                                                                                                                                                                                                                            |
-| -------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm test:coverage` runs in CI and obeys the threshold                    | Partial     | The command passes locally with 100% statements, branches, functions, and lines, and the thresholds are 100%. The `Tests` workflow runs the command. The workflow run on GitHub is not verified, because the branch was not pushed. |
-| Each server module has one responsibility, and there is no circular import | Met         | See "Server Modules". `test/server-structure.spec.ts` finds circular imports in all TypeScript files of `src/`, also for types.                                                                                                     |
-| The Wordle routes import the same grid, keyboard, and helper               | Met         | Both routes import `LetterGrid`, `LetterKeyboard`, and `LetterGame`. Both page servers use `createWordGameServer()` from `src/lib/server/word-game-server.ts`.                                                                      |
-| The e2e suite passes 20 consecutive times in CI conditions                 | Met locally | 20 of 20 consecutive runs of all 196 tests passed on commit `322d8f6`, with `CI=1`, an empty Vite cache, and no retry. Only this specification changed after that commit. The run on a GitHub runner is not verified.               |
-| Existing tests pass after each step                                        | Met         | The related tests passed after each step. At the end, `pnpm check`, `pnpm check:style`, and all 1180 unit, component, and integration tests, and all 196 e2e tests pass.                                                            |
+| Acceptance criterion                                                       | Result | Evidence                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:coverage` runs in CI and obeys the threshold                    | Met    | The command passes locally with 100% statements, branches, functions, and lines, and the thresholds are 100%. The `Tests` workflow runs the command. The run on GitHub passed in pull request #226.                                                                  |
+| Each server module has one responsibility, and there is no circular import | Met    | See "Server Modules". `test/server-structure.spec.ts` finds circular imports in all TypeScript files of `src/`, also for types.                                                                                                                                      |
+| The Wordle routes import the same grid, keyboard, and helper               | Met    | Both routes import `LetterGrid`, `LetterKeyboard`, and `LetterGame`. Both page servers use `createWordGameServer()` from `src/lib/server/word-game-server.ts`.                                                                                                       |
+| The e2e suite passes 20 consecutive times in CI conditions                 | Met    | 20 of 20 consecutive runs of all 196 tests passed on commit `322d8f6`, with `CI=1`, an empty Vite cache, and no retry. Only this specification changed after that commit. These runs were local. On a GitHub runner, the suite passed one time in pull request #226. |
+| Existing tests pass after each step                                        | Met    | The related tests passed after each step. At the end, `pnpm check`, `pnpm check:style`, and all 1180 unit, component, and integration tests, and all 196 e2e tests pass.                                                                                             |
 
 ### Server Modules
 
@@ -169,7 +169,7 @@ No page showed a visual difference. The theme button has small differences of it
 - [x] **FR-003**: Add thresholds at the measured values. `README.md` explains how to increase them.
 - [x] **FR-003**: Increase the thresholds until they are 100%. See "Coverage".
 - [x] **FR-012**: Add the `data-app-ready` signal, create response waiters before the action, and add the e2e job.
-- [ ] **FR-002 and FR-012**: Make sure that the two jobs pass on GitHub.
+- [x] **FR-002 and FR-012**: Make sure that the two jobs pass on GitHub.
 - [x] **Finding 1**: Prevent that a late session response replaces a choice of the visitor. The stores keep the choice and store it again if the response has a different state. `test/client-state.spec.ts` and the e2e test "Late session response" check this. The e2e test failed with the old behavior.
 - [x] **FR-001**: Add characterization tests for the components before the refactor. `test/components/wordle-pages.spec.ts` and `test/components/spelwijze-game.spec.ts` passed with the old and the new components. The bad guess test in `test-e2e/wordle.spec.ts` came after the refactor, and also passed with the old pages.
 - [x] **FR-007**: Share the grid and the keyboard. See "Shared Wordle Components".
