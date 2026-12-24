@@ -104,7 +104,7 @@
 	loadingLabel={$t('common.loading')}
 >
 	{#snippet header()}
-		<a class="how-to-play" href="/wordle/how-to-play">Hoe te spelen</a>
+		<a class="how-to-play" href="/wordle/how-to-play">{$t('wordle.howToPlay')}</a>
 	{/snippet}
 
 	{#snippet grid()}
