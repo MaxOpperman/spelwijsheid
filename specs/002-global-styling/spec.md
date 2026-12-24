@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Validated: 2026-12-24. All items in "Open Work" are complete. The older e2e tests are not stable, so the test criterion is only partially met. See "Validation".
+Complete. Validated: 2026-12-24. See "Validation".
 
 ## Context
 
@@ -93,16 +93,16 @@ The queens cells keep light region colors in both themes. Thus, the focus outlin
 
 Validated on 2026-12-24. Contrast values use the WCAG 2 formula and the token values in `src/app.css`.
 
-| Acceptance criterion                                   | Result  | Evidence                                                                                                                                                                                 |
-| ------------------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tokens and theme values are documented                 | Met     | `src/app.css` groups the tokens and supplies light and dark values. "Local Colors" lists the exceptions.                                                                                 |
-| Shared styles have one source and no raw colors        | Met     | `test/global-styling.spec.ts` rejects color literals, undefined tokens, and fixed layers in components.                                                                                  |
-| Dark mode, global style, and responsive e2e tests pass | Partial | These tests passed in most runs. The mobile header test in `global-styles.spec.ts` failed in one of five runs.                                                                           |
-| Type check and test suites pass                        | Partial | The type check, style check, and unit suite pass. All tests in `test-e2e/global-styling.spec.ts` passed in five of five runs. One to three of the 12 older e2e tests failed in each run. |
-| Focus, motion, contrast, and narrow view are verified  | Met     | The unit test checks the token pairs in both themes. The new e2e tests check focus outlines, reduced motion, and a 320 px viewport on 16 routes.                                         |
-| Game styles stay in the game that owns them            | Met     | Game styles are scoped to their components.                                                                                                                                              |
+| Acceptance criterion                                   | Result | Evidence                                                                                                                                         |
+| ------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tokens and theme values are documented                 | Met    | `src/app.css` groups the tokens and supplies light and dark values. "Local Colors" lists the exceptions.                                         |
+| Shared styles have one source and no raw colors        | Met    | `test/global-styling.spec.ts` rejects color literals, undefined tokens, and fixed layers in components.                                          |
+| Dark mode, global style, and responsive e2e tests pass | Met    | The full e2e suite (46 tests) passed in three of three runs on the combined branch.                                                              |
+| Type check and test suites pass                        | Met    | The type check, style check, unit suite, and full e2e suite pass.                                                                                |
+| Focus, motion, contrast, and narrow view are verified  | Met    | The unit test checks the token pairs in both themes. The new e2e tests check focus outlines, reduced motion, and a 320 px viewport on 16 routes. |
+| Game styles stay in the game that owns them            | Met    | Game styles are scoped to their components.                                                                                                      |
 
-The older e2e tests also failed in three of three runs on the base commit `3f60122`, with different tests in each run. Some of them click a control before the page is hydrated. A separate task makes these tests stable.
+The older e2e tests were not stable before. `008-server-structure-and-tests` FR-012 corrected them.
 
 A temporary browser script calculated the contrast of the text that each route shows, in both themes, at 1280 px and 320 px. It found no text below the WCAG AA minimum. Disabled controls were not included. The Pinpoint board used test data, because the AI service was not available.
 

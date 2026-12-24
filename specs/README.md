@@ -14,7 +14,7 @@ This folder contains one specification for each feature or improvement. Each spe
 | Specification                                                            | Type                 | Priority | Status             |
 | ------------------------------------------------------------------------ | -------------------- | -------- | ------------------ |
 | [001 Global UI components](001-global-components/spec.md)                | Refactor             | P3       | Partially complete |
-| [002 Global styling](002-global-styling/spec.md)                         | Refactor             | P2       | Partially complete |
+| [002 Global styling](002-global-styling/spec.md)                         | Refactor             | P2       | Complete           |
 | [003 Generic components](003-generic-components/spec.md)                 | Refactor             | P3       | Partially complete |
 | [004 Privacy and data lifecycle](004-privacy-data-lifecycle/spec.md)     | Security             | P1       | Draft              |
 | [005 Request hardening](005-request-hardening/spec.md)                   | Security             | P1       | Draft              |
