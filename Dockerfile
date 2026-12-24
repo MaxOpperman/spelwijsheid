@@ -49,6 +49,12 @@ COPY --from=builder /app/build ./build
 COPY drizzle ./drizzle
 COPY scripts/migrate.js ./scripts/migrate.js
 
+# The GeoIP volume gets the owner of this directory when it is new. The Compose file
+# corrects the owner of a volume from an earlier version.
+RUN mkdir -p geoip && chown node:node geoip
+
+USER node
+
 # Expose port
 EXPOSE 3000
 
