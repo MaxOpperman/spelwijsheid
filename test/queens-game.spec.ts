@@ -51,14 +51,4 @@ describe('saved board', () => {
 		expect(loaded.puzzle.board).toEqual(game.puzzle.board);
 		expect(loaded.moves).toBe(3);
 	});
-
-	it('rejects a large board of an old version, because its regions are not clear', () => {
-		const { board } = generatePuzzle(12);
-		const cells = Array(12).fill('0'.repeat(12)).join(',');
-		const joined = board.map((row) => row.map((cell) => cell.region).join(''));
-		// The old version loaded only the first 12 characters, and saved them again.
-		for (const regions of [joined, joined.map((row) => row.slice(0, 12))]) {
-			expect(() => QueensGame.deserialize(`12|${cells}|${regions.join(',')}|0|1`)).toThrow();
-		}
-	});
 });

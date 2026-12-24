@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
+import { gameResults, gameStates } from '../src/lib/server/db/schema';
 import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
 
@@ -15,23 +16,28 @@ vi.mock('$app/paths', () => ({ base: '' }));
 const { WORDS } = vi.hoisted(() => ({
 	WORDS: ['apple', 'brick', 'cloud', 'dwarf', 'eight', 'fudge', 'ghost']
 }));
-vi.mock('$lib/words.server.ts', async (importOriginal) => ({
-	...(await importOriginal<typeof import('../src/lib/words.server')>()),
-	getWordleWords: () => WORDS
+// Each word length uses the same array, so a test can change the list of the app.
+// Thus the permitted words must not come from the cache of the module.
+vi.mock('$lib/words.server.ts', () => ({
+	getWordleWords: () => WORDS,
+	getPermittedWords: (words: string[]) => new Set(words)
 }));
 
 const store = await import('../src/lib/server/user');
+const { formatTime, getAverageTime } = await import('../src/routes/wordle-impossible/stats');
 const wordle = await import('../src/routes/wordle/+page.server');
 const impossible = await import('../src/routes/wordle-impossible/+page.server');
 
 const ANSWER = WORDS[0];
 const WRONG_WORDS = WORDS.slice(1);
+const ALL_WORDS = [...WORDS];
 const WORDLE_KEY = 'en-US-5';
 const IMPOSSIBLE_KEY = '5';
 
 type Fields = Record<string, string | string[]>;
 
 let client: PGlite;
+let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
 let uid: string;
 
 /** Make a request event with the parts that the page server uses. */
@@ -53,7 +59,12 @@ const press = (key: string) => makeEvent({ key });
 const loadWordle = async () => (await wordle.load(makeEvent()))!;
 const loadImpossible = async () => (await impossible.load(makeEvent()))!;
 
-const resultCount = async () => (await client.query('SELECT id FROM game_results')).rows.length;
+const readResults = () => db.select().from(gameResults);
+const readStates = () => db.select().from(gameStates);
+
+/** Save a state without the checks of the store, as an old version did. */
+const saveRaw = (game: string, locale: string, state: unknown) =>
+	db.insert(gameStates).values({ userId: uid, game, locale, state });
 
 async function playWordle(words: string[]) {
 	for (const word of words) {
@@ -72,9 +83,8 @@ async function winImpossible() {
 }
 
 beforeAll(async () => {
-	const created = await createMigratedDb();
-	client = created.client;
-	setReal(created.db);
+	({ client, db } = await createMigratedDb());
+	setReal(db);
 });
 
 afterAll(async () => {
@@ -89,6 +99,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+	WORDS.splice(0, WORDS.length, ...ALL_WORDS);
 	vi.restoreAllMocks();
 });
 
@@ -117,30 +128,138 @@ describe('Wordle statistics', () => {
 		});
 	});
 
-	it.each([
-		['object', (stats: object) => stats],
-		['JSON string', (stats: object) => JSON.stringify(stats)]
-	])('continues from a saved %s', async (_format, save) => {
-		const saved = {
-			currentStreak: 2,
-			maxStreak: 3,
-			gamesPlayed: 5,
-			gamesWon: 4,
-			guessDistribution: { 1: 0, 2: 1, 3: 3, 4: 0, 5: 0, 6: 0 }
-		};
-		await store.setGameState(uid, 'wordle-stats', save(saved), WORDLE_KEY);
-		expect((await loadWordle()).stats).toEqual(saved);
+	it('shows the result at the end of the game, and does not add it again at the restart', async () => {
+		await playWordle([ANSWER]);
+		const { stats } = await loadWordle();
+		expect(stats).toMatchObject({ gamesPlayed: 1, gamesWon: 1, currentStreak: 1 });
+		await wordle.actions.restart(makeEvent());
+		expect((await loadWordle()).stats).toEqual(stats);
+	});
+
+	it('uses the results from before the guess count, and starts the distribution at zero', async () => {
+		const old = [true, true, false, true].map((won, i) => ({
+			userId: uid,
+			game: 'wordle',
+			locale: WORDLE_KEY,
+			won,
+			createdAt: new Date(2026, 1, i + 1)
+		}));
+		await db.insert(gameResults).values(old);
+		expect((await loadWordle()).stats).toEqual({
+			currentStreak: 1,
+			maxStreak: 2,
+			gamesPlayed: 4,
+			gamesWon: 3,
+			guessDistribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }
+		});
 
 		await playWordle([ANSWER]);
-		await wordle.actions.restart(makeEvent());
-
-		expect((await loadWordle()).stats).toEqual({
-			currentStreak: 3,
-			maxStreak: 3,
-			gamesPlayed: 6,
-			gamesWon: 5,
-			guessDistribution: { 1: 1, 2: 1, 3: 3, 4: 0, 5: 0, 6: 0 }
+		expect((await loadWordle()).stats).toMatchObject({
+			currentStreak: 2,
+			gamesPlayed: 5,
+			guessDistribution: { 1: 1 }
 		});
+	});
+
+	it('records a restart of an unfinished game as a loss only after a guess', async () => {
+		await wordle.actions.restart(makeEvent());
+		await wordle.actions.update(press('a'));
+		await wordle.actions.restart(makeEvent());
+		expect(await readResults()).toEqual([]);
+
+		await playWordle([WRONG_WORDS[0]]);
+		await wordle.actions.restart(makeEvent());
+		await wordle.actions.restart(makeEvent());
+		expect(await readResults()).toMatchObject([{ won: false, guessCount: 1 }]);
+	});
+});
+
+describe('Wordle requests at the same time', () => {
+	// PGlite has one connection, so its transactions run one after the other. These
+	// tests show that a request finds the result of the previous one. They do not
+	// test the row lock, which does the same for the connections of PostgreSQL.
+	it('creates one result for two winning guesses', async () => {
+		await playWordle([WRONG_WORDS[0]]);
+		const replies = await Promise.all([
+			wordle.actions.enter(guess(ANSWER)),
+			wordle.actions.enter(guess(ANSWER))
+		]);
+		expect(replies.filter((reply) => reply?.status === 400)).toHaveLength(1);
+		expect(await readResults()).toMatchObject([{ won: true, guessCount: 2 }]);
+		expect((await loadWordle()).answers).toHaveLength(2);
+	});
+
+	it('creates one result for two restarts', async () => {
+		await playWordle([WRONG_WORDS[0]]);
+		await Promise.all([wordle.actions.restart(makeEvent()), wordle.actions.restart(makeEvent())]);
+		expect(await readResults()).toHaveLength(1);
+	});
+
+	it('does not store the end of a game if its result fails', async () => {
+		await playWordle([WRONG_WORDS[0]]);
+		await client.exec('ALTER TABLE game_results ADD CONSTRAINT no_win CHECK (NOT won);');
+		await expect(wordle.actions.enter(guess(ANSWER))).rejects.toThrow();
+		await client.exec('ALTER TABLE game_results DROP CONSTRAINT no_win;');
+		expect((await loadWordle()).answers).toHaveLength(1);
+	});
+});
+
+describe('Wordle saved games', () => {
+	it('keeps the answer when the word list changes', async () => {
+		await playWordle([WRONG_WORDS[0]]);
+		WORDS.reverse();
+		await playWordle([ANSWER]);
+		expect((await loadWordle()).answers.at(-1)).toBe('xxxxx');
+	});
+
+	it('keeps the answer of an old game after its first load', async () => {
+		await saveRaw('wordle', WORDLE_KEY, '2-brick gh    -___c_');
+		expect(await loadWordle()).toMatchObject({
+			guesses: ['brick', 'gh', '', '', '', ''],
+			answers: ['___c_']
+		});
+
+		WORDS.reverse();
+		await playWordle(['cloud']);
+		expect(await readResults()).toMatchObject([{ won: true, guessCount: 2 }]);
+	});
+
+	it('records an old game that ended before the update at the restart', async () => {
+		await saveRaw('wordle', WORDLE_KEY, '0-apple     -xxxxx');
+		expect((await loadWordle()).answers).toEqual(['xxxxx']);
+		await wordle.actions.restart(makeEvent());
+		expect(await readResults()).toMatchObject([{ won: true, guessCount: 1 }]);
+	});
+
+	it.each([['99-     -'], [{ version: 1, answer: 5 }], [{ version: 9 }], [null], ['{"a":1}']])(
+		'starts a new game if the saved state is %j',
+		async (state) => {
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			if (state === null) {
+				await client.query(
+					`INSERT INTO game_states (user_id, game, locale, state) VALUES ($1, 'wordle', $2, 'null')`,
+					[uid, WORDLE_KEY]
+				);
+			} else {
+				await saveRaw('wordle', WORDLE_KEY, state);
+			}
+			expect((await loadWordle()).answers).toEqual([]);
+			await playWordle([ANSWER]);
+			expect((await loadWordle()).answers).toEqual(['xxxxx']);
+		}
+	);
+});
+
+describe('changeLength', () => {
+	it.each([
+		['wordle-length', wordle],
+		['wordle-impossible-length', impossible]
+	])('stores the selected length in the cookie %s', async (name, page) => {
+		const set = vi.fn();
+		const event = makeEvent({ length: '6' }) as { cookies: { set: unknown } };
+		event.cookies.set = set;
+		await page.actions.changeLength(event as never);
+		expect(set).toHaveBeenCalledWith(name, '6', { path: '/' });
 	});
 });
 
@@ -159,12 +278,12 @@ describe('Wordle game end', () => {
 			['backspace', () => wordle.actions.update(press('backspace'))]
 		])('rejects %s and keeps the state', async (_input, send) => {
 			await playWordle(words);
-			const savedBefore = await store.getGameState(uid, 'wordle', WORDLE_KEY);
+			const savedBefore = await readStates();
 			const pageBefore = await loadWordle();
 
 			expect(await send()).toMatchObject({ status: 400, data: { gameOver: true } });
 
-			expect(await store.getGameState(uid, 'wordle', WORDLE_KEY)).toEqual(savedBefore);
+			expect(await readStates()).toEqual(savedBefore);
 			expect(await loadWordle()).toEqual(pageBefore);
 		});
 	});
@@ -174,6 +293,25 @@ describe('Wordle game end', () => {
 		expect(JSON.stringify(await loadWordle())).not.toContain(ANSWER);
 		await playWordle(WRONG_WORDS.slice(5));
 		expect((await loadWordle()).answer).toBe(ANSWER);
+	});
+
+	it.each(['ab', '-xxxxx xxxxx', '-', ' ', 'A', '1', 'Backspace'])(
+		'rejects the key %j and keeps the state',
+		async (key) => {
+			await wordle.actions.update(press('b'));
+			const before = await readStates();
+			expect(await wordle.actions.update(press(key))).toMatchObject({
+				status: 400,
+				data: { badGuess: true }
+			});
+			expect(await readStates()).toEqual(before);
+		}
+	);
+
+	it('rejects a letter when the row is full', async () => {
+		for (const key of 'brick') expect(await wordle.actions.update(press(key))).toBeUndefined();
+		expect(await wordle.actions.update(press('s'))).toMatchObject({ status: 400 });
+		expect((await loadWordle()).guesses[0]).toBe('brick');
 	});
 
 	it('accepts keys and guesses again after a restart', async () => {
@@ -220,31 +358,68 @@ describe('Impossible Wordle statistics', () => {
 			guessDistribution: { [first]: 2 }
 		});
 		expect(stats.bestTime).toBeLessThanOrEqual(stats.totalTime);
-		expect(await resultCount()).toBe(2);
+		expect(await readResults()).toHaveLength(2);
+	});
+
+	it('uses the results from before the guess count', async () => {
+		const old = { userId: uid, game: 'wordle-impossible', locale: IMPOSSIBLE_KEY, won: true };
+		await db.insert(gameResults).values([
+			{ ...old, durationMs: 4000 },
+			{ ...old, durationMs: 5000 }
+		]);
+		expect((await loadImpossible()).stats).toEqual({
+			totalCorrectGuesses: 2,
+			bestTime: 4000,
+			totalTime: 9000,
+			gamesPlayed: 2,
+			guessDistribution: {}
+		});
+	});
+
+	it('shows the average and the best time only after a win', () => {
+		const stats = { bestTime: null, gamesPlayed: 0, guessDistribution: {} };
+		expect(getAverageTime({ ...stats, totalCorrectGuesses: 0, totalTime: 0 })).toBeNull();
+		expect(getAverageTime({ ...stats, totalCorrectGuesses: 2, totalTime: 3000 })).toBe(1500);
+		expect([formatTime(null), formatTime(1500)]).toEqual(['--', '1.5s']);
+	});
+
+	it('has no result for an unfinished game', async () => {
+		await impossible.actions.enter(guess(WORDS[1]));
+		await impossible.actions.restart(makeEvent());
+		expect(await readResults()).toEqual([]);
+	});
+});
+
+describe('Impossible Wordle saved games', () => {
+	it('continues an old game', async () => {
+		await saveRaw('wordle-impossible', IMPOSSIBLE_KEY, '1000-brick-_____');
+		expect(await loadImpossible()).toMatchObject({
+			guesses: ['brick'],
+			startTime: 1000,
+			answer: null
+		});
+		await winImpossible();
+		expect(await readResults()).toHaveLength(1);
+	});
+
+	it('shows an old won game, and does not record it again', async () => {
+		await saveRaw('wordle-impossible', IMPOSSIBLE_KEY, '1000-brick apple-_____ xxxxx-3000');
+		// The word of a won game can disappear from the word list.
+		WORDS.splice(0, 1);
+		expect(await loadImpossible()).toMatchObject({ answer: 'apple', endTime: 3000 });
+		await impossible.actions.restart(makeEvent());
+		expect(await readResults()).toEqual([]);
 	});
 
 	it.each([
-		['object', (stats: object) => stats],
-		['JSON string', (stats: object) => JSON.stringify(stats)]
-	])('continues from a saved %s', async (_format, save) => {
-		const saved = {
-			totalCorrectGuesses: 4,
-			bestTime: 0,
-			totalTime: 9000,
-			gamesPlayed: 4,
-			guessDistribution: { 9: 4 }
-		};
-		await store.setGameState(uid, 'wordle-impossible-stats', save(saved), IMPOSSIBLE_KEY);
-		expect((await loadImpossible()).stats).toEqual(saved);
-
-		const guesses = await winImpossible();
-
-		expect((await loadImpossible()).stats).toMatchObject({
-			totalCorrectGuesses: 5,
-			bestTime: 0,
-			gamesPlayed: 5,
-			guessDistribution: { 9: 4, [guesses]: 1 }
-		});
+		['the state is not valid', '1000-brick-__'],
+		['no word agrees with the patterns', '1000-brick-xxxx_']
+	])('starts a new game if %s', async (_name, state) => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await saveRaw('wordle-impossible', IMPOSSIBLE_KEY, state);
+		expect((await loadImpossible()).guesses).toEqual([]);
+		expect(await impossible.actions.enter(guess(WORDS[1]))).toBeUndefined();
+		expect((await loadImpossible()).guesses).toEqual([WORDS[1]]);
 	});
 });
 
@@ -254,7 +429,7 @@ describe('Impossible Wordle game end', () => {
 		['an unknown word', 'zzzzz']
 	])('rejects %s after a win and keeps the state', async (_input, word) => {
 		await winImpossible();
-		const savedBefore = await store.getGameState(uid, 'wordle-impossible', IMPOSSIBLE_KEY);
+		const savedBefore = await readStates();
 		const pageBefore = await loadImpossible();
 
 		expect(await impossible.actions.enter(guess(word))).toMatchObject({
@@ -262,7 +437,7 @@ describe('Impossible Wordle game end', () => {
 			data: { gameOver: true }
 		});
 
-		expect(await store.getGameState(uid, 'wordle-impossible', IMPOSSIBLE_KEY)).toEqual(savedBefore);
+		expect(await readStates()).toEqual(savedBefore);
 		expect(await loadImpossible()).toEqual(pageBefore);
 	});
 

@@ -1,4 +1,8 @@
-export interface GameState {
+import type { StateSchema } from '$lib/server/games/store';
+import { isInteger, isStringArray, type Fields } from '$lib/server/games/validate';
+
+export interface PinpointState {
+	/** The answer. The browser gets it only after the end of the game. */
 	word: string;
 	clues: string[];
 	revealed: number;
@@ -8,48 +12,32 @@ export interface GameState {
 	createdAt: number;
 }
 
-// Server-side in-memory store — the answer never leaves the server.
-// Keyed by the visitor's persistent `uid` so no extra cookie is needed.
-const store = new Map<string, GameState>();
+export const CLUE_COUNT = 5;
+export const MAX_GUESS_LENGTH = 100;
+
+const TEXT_PATTERN = /\S/;
+
+function parse(value: Fields): PinpointState | null {
+	const { word, clues, revealed, solved, failed, previousGuesses, createdAt } = value;
+	if (typeof word !== 'string' || !TEXT_PATTERN.test(word)) return null;
+	if (!isStringArray(clues, TEXT_PATTERN) || clues.length !== CLUE_COUNT) return null;
+	if (!isInteger(revealed, 1, CLUE_COUNT) || !isInteger(createdAt)) return null;
+	if (typeof solved !== 'boolean' || typeof failed !== 'boolean' || (solved && failed)) return null;
+	if (!isStringArray(previousGuesses, TEXT_PATTERN)) return null;
+	return { word, clues, revealed, solved, failed, previousGuesses, createdAt };
+}
+
+export const pinpointSchema: StateSchema<PinpointState> = {
+	game: 'pinpoint',
+	version: 1,
+	parse,
+	// Before version 1, the games were only in the memory of the server.
+	parseOld: () => null
+};
+
+// The progress of the generation stays in memory. A restart stops the
+// generation, and the player can then start it again.
 const generationState = new Map<string, 'generating' | 'failed'>();
-
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-// Periodically clean up expired sessions
-function pruneExpired() {
-	const cutoff = Date.now() - SESSION_TTL_MS;
-	for (const [id, state] of store) {
-		if (state.createdAt < cutoff) {
-			store.delete(id);
-		}
-	}
-}
-
-/** Create or replace the session for the given id (the visitor's uid). */
-export function setSession(id: string, state: Omit<GameState, 'createdAt'>): void {
-	pruneExpired();
-	store.set(id, { ...state, createdAt: Date.now() });
-}
-
-export function getSession(id: string): GameState | null {
-	const state = store.get(id) ?? null;
-	if (state && state.createdAt < Date.now() - SESSION_TTL_MS) {
-		store.delete(id);
-		return null;
-	}
-	return state;
-}
-
-export function updateSession(id: string, patch: Partial<GameState>): void {
-	const existing = store.get(id);
-	if (existing) {
-		store.set(id, { ...existing, ...patch });
-	}
-}
-
-export function deleteSession(id: string): void {
-	store.delete(id);
-}
 
 export function getGenerationState(id: string): 'generating' | 'failed' | null {
 	return generationState.get(id) ?? null;

@@ -22,6 +22,9 @@ export const DATA_RETENTION_DAYS = 365;
 /** The app deletes a user without consent and game data after this inactive period. */
 export const INACTIVE_USER_DAYS = 30;
 
+/** The app deletes a Pinpoint game after this period. */
+export const PINPOINT_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Persistent UUID cookie options. Max-Age is capped at ~400 days by modern
  * browsers (Chrome), so we use that ceiling to keep the session as durable as

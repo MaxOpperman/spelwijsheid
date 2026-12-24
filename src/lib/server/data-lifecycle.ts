@@ -2,7 +2,12 @@ import { and, eq, lt, lte, notExists, sql } from 'drizzle-orm';
 import { db } from './db';
 import { gameResults, gameStates, identities, users } from './db/schema';
 import { ANALYTICS_RESET } from './analytics-fields';
-import { CONSENT_VERSION, DATA_RETENTION_DAYS, INACTIVE_USER_DAYS } from './session';
+import {
+	CONSENT_VERSION,
+	DATA_RETENTION_DAYS,
+	INACTIVE_USER_DAYS,
+	PINPOINT_LIFETIME_MS
+} from './session';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -100,6 +105,17 @@ export async function applyRetention(now = new Date()): Promise<RetentionResult>
 		})
 		.where(lte(users.dataRetentionExpiresAt, now))
 		.returning({ id: users.id });
+
+	// The app does not show a Pinpoint game after its lifetime. Without this step,
+	// such a game would keep an inactive user.
+	await db
+		.delete(gameStates)
+		.where(
+			and(
+				eq(gameStates.game, 'pinpoint'),
+				lt(gameStates.updatedAt, new Date(now.getTime() - PINPOINT_LIFETIME_MS))
+			)
+		);
 
 	const inactive = await db
 		.delete(users)

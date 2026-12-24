@@ -6,6 +6,8 @@ import { openPage, reloadPage } from './helpers';
 async function openBoard(page: Page, board: Cell[][]) {
 	const game = new QueensGame({ size: board.length, board, solution: [] }).serialize();
 	await openPage(page, '/');
+	// The server stores a new board without marks only for a visitor that it knows.
+	await page.request.post('/api/preferences', { data: { soundEnabled: false } });
 	const response = await page.request.post('/api/games/queens', { data: { type: 'new', game } });
 	expect(response.ok()).toBe(true);
 
@@ -37,7 +39,7 @@ test('Queens keeps the regions of a large board, and changes a cell one step per
 		(r) =>
 			r.request().method() === 'POST' &&
 			r.request().postDataJSON().type === 'save' &&
-			r.request().postData()!.includes('|q')
+			r.request().postDataJSON().game.cells[0][0] === 'q'
 	);
 	await first.click();
 	await expect(first).toContainText('♛');

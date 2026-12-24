@@ -1,9 +1,17 @@
-import { fail } from '@sveltejs/kit';
+import { fail, type Cookies } from '@sveltejs/kit';
 import { ImpossibleGame } from './game.ts';
+import { impossibleSchema } from './state.ts';
+import { getImpossibleStats } from './stats.server.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { getWordleWords } from '$lib/words.server.ts';
-import { parseStats, updateStats } from './stats.ts';
-import { getGameState, setGameState, clearGameState, recordGameResult } from '$lib/server/user';
+import { recordResult } from '$lib/server/games/results';
+import {
+	clearState,
+	playerTransaction,
+	readState,
+	writeState,
+	type Transaction
+} from '$lib/server/games/store';
 import { getWordLength } from '$lib/server/word-games';
 
 const wordLists = {
@@ -33,89 +41,76 @@ const wordLists = {
 	})
 };
 
-export const load = (async ({ cookies, locals }) => {
+/** Get the variant of the game that the player selected, and its saved state. */
+function getVariant(cookies: Cookies, locals: App.Locals) {
 	const wordLength = getWordLength(cookies, 'wordle-impossible-length');
-	const lengthKey = String(wordLength);
 	const wordList = wordLists[wordLength];
-	const savedGame = await getGameState<string>(locals.uid, 'wordle-impossible', lengthKey);
-	const game = new ImpossibleGame(savedGame ?? undefined, wordList, wordLength);
-	let stats = parseStats(await getGameState(locals.uid, 'wordle-impossible-stats', lengthKey));
+	const key = String(wordLength);
+	const schema = impossibleSchema(wordLength);
 
-	// If the game just ended, check if we need to update stats
-	if (game.endTime && game.guesses.length > 0) {
-		const lastRecordedGame = await getGameState<string>(
-			locals.uid,
-			'wordle-impossible-lastrec',
-			lengthKey
-		);
-		// Create a more robust game ID that includes:
-		// - startTime: when the game began
-		// - endTime: when the game finished
-		// - guessCount: number of guesses made (prevents duplicate entries if times match)
-		// - first/last guess: adds uniqueness based on actual game content
-		const currentGameId = `${game.startTime}-${game.endTime}-${game.guesses.length}-${game.guesses[0]}-${game.guesses[game.guesses.length - 1]}`;
+	return {
+		wordLength,
+		key,
+		/** Read the active game. Without a state that the player can finish, this is a new game. */
+		async readGame(tx: Transaction): Promise<ImpossibleGame> {
+			const saved = await readState(tx, locals.uid, schema, key);
+			if (saved.status === 'valid') {
+				const game = new ImpossibleGame(saved.state, wordList, wordLength);
+				if (game.isPlayable()) return game;
+			}
+			return new ImpossibleGame(undefined, wordList, wordLength);
+		},
+		writeGame: (tx: Transaction, game: ImpossibleGame) =>
+			writeState(tx, locals.uid, schema, game.toState(), key)
+	};
+}
 
-		// Only update stats if this game hasn't been recorded yet
-		if (lastRecordedGame !== currentGameId) {
-			const won = game.isWon();
-			const timeMs = game.getElapsedTime();
-			const guessCount = won ? game.guesses.length : undefined;
-			stats = updateStats(stats, won, timeMs, guessCount);
-			await setGameState(locals.uid, 'wordle-impossible-stats', stats, lengthKey);
-			await setGameState(locals.uid, 'wordle-impossible-lastrec', currentGameId, lengthKey);
-			// Record a timed result row for unified average-time analytics.
-			await recordGameResult({
-				userId: locals.uid,
-				game: 'wordle-impossible',
-				locale: lengthKey,
-				won,
-				durationMs: won ? timeMs : null
-			});
-		}
-	}
+export const load = (async ({ cookies, locals }) => {
+	const { wordLength, key, readGame } = getVariant(cookies, locals);
+	const game = await playerTransaction(locals.uid, readGame);
 
 	return {
 		wordLength,
 		guesses: game.guesses,
 		answers: game.answers,
-		answer: game.isWon() ? game.getCurrentAnswer() : null,
+		answer: game.isWon() ? game.guesses.at(-1)! : null,
 		startTime: game.startTime,
 		endTime: game.endTime,
-		stats
+		stats: await getImpossibleStats(locals.uid, key)
 	};
 }) satisfies PageServerLoad;
 
 export const actions = {
 	enter: async ({ request, cookies, locals }) => {
-		const wordLength = getWordLength(cookies, 'wordle-impossible-length');
-		const lengthKey = String(wordLength);
-		const wordList = wordLists[wordLength];
-		const savedGame = await getGameState<string>(locals.uid, 'wordle-impossible', lengthKey);
-		const game = new ImpossibleGame(savedGame ?? undefined, wordList, wordLength);
+		const { key, readGame, writeGame } = getVariant(cookies, locals);
+		const guess = (await request.formData()).getAll('guess').join('');
 
-		// This game has no guess limit. Only a win ends it.
-		if (game.isWon()) {
-			return fail(400, { gameOver: true });
-		}
-
-		const data = await request.formData();
-		const guess = data.getAll('guess') as string[];
-
-		if (!game.enter(guess)) {
-			return fail(400, { badGuess: true });
-		}
-
-		await setGameState(locals.uid, 'wordle-impossible', game.toString(), lengthKey);
+		return playerTransaction(locals.uid, async (tx) => {
+			const game = await readGame(tx);
+			// This game has no guess limit. Only a win ends it.
+			if (game.isWon()) return fail(400, { gameOver: true });
+			if (!game.enter(guess)) return fail(400, { badGuess: true });
+			await writeGame(tx, game);
+			if (game.isWon()) {
+				await recordResult(tx, locals.uid, {
+					id: game.id,
+					game: 'wordle-impossible',
+					key,
+					won: true,
+					durationMs: game.getElapsedTime(),
+					guessCount: game.guesses.length
+				});
+			}
+		});
 	},
 
 	restart: async ({ cookies, locals }) => {
-		const wordLength = getWordLength(cookies, 'wordle-impossible-length');
-		const lengthKey = String(wordLength);
+		const { key } = getVariant(cookies, locals);
 
-		// Clear the saved board to start a new game
-		await clearGameState(locals.uid, 'wordle-impossible', lengthKey);
-		// Also clear the last recorded game ID so a new game can be tracked
-		await clearGameState(locals.uid, 'wordle-impossible-lastrec', lengthKey);
+		// The result of a won game is already stored. An unfinished game has no result.
+		await playerTransaction(locals.uid, (tx) =>
+			clearState(tx, locals.uid, 'wordle-impossible', key)
+		);
 	},
 
 	changeLength: async ({ request, cookies }) => {
