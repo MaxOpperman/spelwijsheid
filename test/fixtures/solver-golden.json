@@ -1,0 +1,1101 @@
+{
+	"spelwijze": [
+		{
+			"locale": "nl-NL",
+			"chars": ["ij", "d", "e", "l", "m", "a", "n"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 58,
+			"sha256": "fe506a5be9f9831f760a243132f540d1d51afb139ea4fc26ae499e64cb0b4c6a",
+			"first": ["dĳde", "dĳen", "ĳdel", "ĳlde", "ĳlen", "mĳne", "dĳden", "ĳdele"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["ij", "d", "e", "l", "m", "a", "n"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 58,
+			"sha256": "fe506a5be9f9831f760a243132f540d1d51afb139ea4fc26ae499e64cb0b4c6a",
+			"first": ["dĳde", "dĳen", "ĳdel", "ĳlde", "ĳlen", "mĳne", "dĳden", "ĳdele"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["ij", "d", "e", "l", "m", "a", "n"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 87,
+			"sha256": "1c963e176706d95d7ee637ee6d35dc3db8408094ffb3ac7bb5d9b1710785e281",
+			"first": ["Aĳen", "dĳde", "dĳen", "ĳdel", "ĳlde", "ĳlen", "Meĳe", "Meĳn"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["ij", "d", "e", "l", "m", "a", "n"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 87,
+			"sha256": "1c963e176706d95d7ee637ee6d35dc3db8408094ffb3ac7bb5d9b1710785e281",
+			"first": ["Aĳen", "dĳde", "dĳen", "ĳdel", "ĳlde", "ĳlen", "Meĳe", "Meĳn"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["z", "ĳ", "e", "r"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 4,
+			"sha256": "b0119d3781a45ddaf895fd22f56009b1dbd8af085cda12e8b79a395450e902e3",
+			"first": ["ĳzer", "zeer", "zere", "rĳĳzer"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["z", "ĳ", "e", "r"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 4,
+			"sha256": "b0119d3781a45ddaf895fd22f56009b1dbd8af085cda12e8b79a395450e902e3",
+			"first": ["ĳzer", "zeer", "zere", "rĳĳzer"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["z", "ĳ", "e", "r"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 5,
+			"sha256": "aa6352738dfc51aede2fb5607072f396d01ff856c0e9e4a4b257f0921fbf08f2",
+			"first": ["ĳzer", "Ĳzer", "zeer", "zere", "rĳĳzer"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["z", "ĳ", "e", "r"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 5,
+			"sha256": "aa6352738dfc51aede2fb5607072f396d01ff856c0e9e4a4b257f0921fbf08f2",
+			"first": ["ĳzer", "Ĳzer", "zeer", "zere", "rĳĳzer"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["a", "b", "d", "i", "j"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 8,
+			"sha256": "25ba035f7598b7d6481a4ad250165bcd292035312f26f9bed901716a2ec2c3d5",
+			"first": ["abdĳ", "baad", "baai", "baba", "babi", "daad", "dada", "abaja"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["a", "b", "d", "i", "j"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 8,
+			"sha256": "25ba035f7598b7d6481a4ad250165bcd292035312f26f9bed901716a2ec2c3d5",
+			"first": ["abdĳ", "baad", "baai", "baba", "babi", "daad", "dada", "abaja"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["a", "b", "d", "i", "j"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 18,
+			"sha256": "b6bcbda989e31bcd40edd5ffc2df72055d00826dd1dc17da0d7031ab92a00e90",
+			"first": ["Abba", "Abdi", "abdĳ", "Abdĳ", "Adda", "Aida", "AIDA", "baad"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["a", "b", "d", "i", "j"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 18,
+			"sha256": "b6bcbda989e31bcd40edd5ffc2df72055d00826dd1dc17da0d7031ab92a00e90",
+			"first": ["Abba", "Abdi", "abdĳ", "Abdĳ", "Adda", "Aida", "AIDA", "baad"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["r", "e", "u", "n", "i", "ë"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 44,
+			"sha256": "bb91d59cf4e0ea6d9537556a0e525a557288e477e1859c10cfe25c399c54b77f",
+			"first": ["ener", "eren", "erin", "neer", "nier", "reee", "reen", "rein"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["r", "e", "u", "n", "i", "ë"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 40,
+			"sha256": "4649653c70c15a66ff57b0e0e83a74b38537af4c3c3b43721bcd1f23e2df0358",
+			"first": ["ener", "eren", "erin", "neer", "nier", "reeë", "reen", "rein"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["r", "e", "u", "n", "i", "ë"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 64,
+			"sha256": "61ea45bca90b24066d75035cd18f71a5c5783b8f127d759865445e06971d557f",
+			"first": ["ener", "eren", "Eren", "erin", "Erin", "neer", "Neer", "nier"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["r", "e", "u", "n", "i", "ë"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 60,
+			"sha256": "8562d01db55fbf4562a5cb6c095b56db97c7e4a86c70d355f05afe725f93fdcc",
+			"first": ["ener", "eren", "Eren", "erin", "Erin", "neer", "Neer", "nier"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["ü", "r", "e", "n", "i"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["ü", "r", "e", "n", "i"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 1,
+			"sha256": "58733c415a528e09335ba971991782c344b448779ee2f5a10d5bf20bfd235f48",
+			"first": ["reünie"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["ü", "r", "e", "n", "i"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["ü", "r", "e", "n", "i"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 1,
+			"sha256": "58733c415a528e09335ba971991782c344b448779ee2f5a10d5bf20bfd235f48",
+			"first": ["reünie"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["B", "a", "d", "e", "n"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 52,
+			"sha256": "17b388217471d190356a7355a715747d0136373dece9642704c30d6ccc087064",
+			"first": ["baad", "baan", "baba", "babe", "band", "bede", "been", "bene"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["B", "a", "d", "e", "n"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 52,
+			"sha256": "17b388217471d190356a7355a715747d0136373dece9642704c30d6ccc087064",
+			"first": ["baad", "baan", "baba", "babe", "band", "bede", "been", "bene"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["B", "a", "d", "e", "n"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 71,
+			"sha256": "e8cf94a3a3b676bcbbf0566652b754e1a1445e155d131c7c63086e2c2dd644cc",
+			"first": ["Abba", "Abed", "Abee", "Aben", "baad", "baan", "Baan", "baba"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["B", "a", "d", "e", "n"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 71,
+			"sha256": "e8cf94a3a3b676bcbbf0566652b754e1a1445e155d131c7c63086e2c2dd644cc",
+			"first": ["Abba", "Abed", "Abee", "Aben", "baad", "baan", "Baan", "baba"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["m", "i", "c", "h", "e", "l", "s", "t"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 145,
+			"sha256": "47ec1a064d00adc6acbaa1ae77e78f3d883f6e3b1b464cf0a1bc45ca8f80fa8a",
+			"first": ["heem", "helm", "hemt", "imme", "isme", "item", "leem", "meel"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["m", "i", "c", "h", "e", "l", "s", "t"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 143,
+			"sha256": "491de770e0b22a31880fd20d940dbdde1b607dbe3543563ccdda572996a5c2f2",
+			"first": ["heem", "helm", "hemt", "imme", "isme", "item", "leem", "meel"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["m", "i", "c", "h", "e", "l", "s", "t"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 399,
+			"sha256": "5652cff6ca2c371655336ada307a898958c189dbfdf84196edb92b38dc5a5821",
+			"first": ["Cems", "CMII", "CMLI", "Eems", "Elim", "Elmi", "Emil", "Emme"]
+		},
+		{
+			"locale": "nl-NL",
+			"chars": ["m", "i", "c", "h", "e", "l", "s", "t"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 395,
+			"sha256": "5bf17830cbbc75a4137b13421ab558f787c0a920b28589c16e9e91f21e45ce69",
+			"first": ["Cems", "CMII", "CMLI", "Eems", "Elim", "Elmi", "Emil", "Emme"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["c", "a", "f", "e", "é"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 5,
+			"sha256": "52538fdbf72b83c91d5c90e5c63139758fdcce8ccce3b8d9e69580d3c41f583e",
+			"first": ["cafe", "caff", "ceca", "face", "efface"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["c", "a", "f", "e", "é"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 5,
+			"sha256": "52538fdbf72b83c91d5c90e5c63139758fdcce8ccce3b8d9e69580d3c41f583e",
+			"first": ["cafe", "caff", "ceca", "face", "efface"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["c", "a", "f", "e", "é"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 5,
+			"sha256": "52538fdbf72b83c91d5c90e5c63139758fdcce8ccce3b8d9e69580d3c41f583e",
+			"first": ["cafe", "caff", "ceca", "face", "efface"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["c", "a", "f", "e", "é"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 5,
+			"sha256": "52538fdbf72b83c91d5c90e5c63139758fdcce8ccce3b8d9e69580d3c41f583e",
+			"first": ["cafe", "caff", "ceca", "face", "efface"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["h", "i", "j", "a", "c", "k", "e", "d"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 35,
+			"sha256": "c10b185888ec345b0529e35b53a3eee0d9b7c9ec82703e7fbee870bdf61b1846",
+			"first": ["chad", "head", "ache", "chic", "each", "hack", "hajj", "hake"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["h", "i", "j", "a", "c", "k", "e", "d"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 35,
+			"sha256": "c10b185888ec345b0529e35b53a3eee0d9b7c9ec82703e7fbee870bdf61b1846",
+			"first": ["chad", "head", "ache", "chic", "each", "hack", "hajj", "hake"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["h", "i", "j", "a", "c", "k", "e", "d"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 35,
+			"sha256": "c10b185888ec345b0529e35b53a3eee0d9b7c9ec82703e7fbee870bdf61b1846",
+			"first": ["chad", "head", "ache", "chic", "each", "hack", "hajj", "hake"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["h", "i", "j", "a", "c", "k", "e", "d"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 35,
+			"sha256": "c10b185888ec345b0529e35b53a3eee0d9b7c9ec82703e7fbee870bdf61b1846",
+			"first": ["chad", "head", "ache", "chic", "each", "hack", "hajj", "hake"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["P", "o", "l", "i", "s", "h"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 41,
+			"sha256": "6ca38dee117409d92bfd0a34aa89b223c2228b2d3175e181bd6d02da166f049d",
+			"first": ["hopi", "phil", "polo", "pooh", "hoop", "hosp", "lisp", "loop"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["P", "o", "l", "i", "s", "h"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 41,
+			"sha256": "6ca38dee117409d92bfd0a34aa89b223c2228b2d3175e181bd6d02da166f049d",
+			"first": ["hopi", "phil", "polo", "pooh", "hoop", "hosp", "lisp", "loop"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["P", "o", "l", "i", "s", "h"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 41,
+			"sha256": "6ca38dee117409d92bfd0a34aa89b223c2228b2d3175e181bd6d02da166f049d",
+			"first": ["hopi", "phil", "polo", "pooh", "hoop", "hosp", "lisp", "loop"]
+		},
+		{
+			"locale": "en-US",
+			"chars": ["P", "o", "l", "i", "s", "h"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 41,
+			"sha256": "6ca38dee117409d92bfd0a34aa89b223c2228b2d3175e181bd6d02da166f049d",
+			"first": ["hopi", "phil", "polo", "pooh", "hoop", "hosp", "lisp", "loop"]
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["c", "o", "l", "u", "r", "s"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 26,
+			"sha256": "b102d07e53d0bae09098cc23d09cbaf193f654d2def9c4c3a94dc6b0d4592135",
+			"first": ["colo", "coco", "coll", "cool", "corr", "cull", "curl", "cuss"]
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["c", "o", "l", "u", "r", "s"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 26,
+			"sha256": "b102d07e53d0bae09098cc23d09cbaf193f654d2def9c4c3a94dc6b0d4592135",
+			"first": ["colo", "coco", "coll", "cool", "corr", "cull", "curl", "cuss"]
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["c", "o", "l", "u", "r", "s"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 26,
+			"sha256": "b102d07e53d0bae09098cc23d09cbaf193f654d2def9c4c3a94dc6b0d4592135",
+			"first": ["colo", "coco", "coll", "cool", "corr", "cull", "curl", "cuss"]
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["c", "o", "l", "u", "r", "s"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 26,
+			"sha256": "b102d07e53d0bae09098cc23d09cbaf193f654d2def9c4c3a94dc6b0d4592135",
+			"first": ["colo", "coco", "coll", "cool", "corr", "cull", "curl", "cuss"]
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["ij", "a", "h", "c", "k"],
+			"lowercase": false,
+			"ignoreAccents": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["ij", "a", "h", "c", "k"],
+			"lowercase": false,
+			"ignoreAccents": false,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["ij", "a", "h", "c", "k"],
+			"lowercase": true,
+			"ignoreAccents": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"chars": ["ij", "a", "h", "c", "k"],
+			"lowercase": true,
+			"ignoreAccents": false,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		}
+	],
+	"wordle": [
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 4796,
+			"sha256": "1e9985cf0766f063d33989789b3411fcd25a5f741c874346d4fa846f51b033b6",
+			"first": ["aads", "aagt", "aait", "aaks", "aalt", "aamt", "aapt", "aard"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null],
+			"wrong": [[], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 9675,
+			"sha256": "663c53e2df6e940a569033d6c6bbd3a19fb8a860047dced5ced8c80cc09ead46",
+			"first": ["aafje", "aafke", "aagje", "aaide", "aaien", "aalfs", "aalst", "aalts"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 17415,
+			"sha256": "dbafdc7932a3006f4a2a177350bd71a46237c391bd4dbbf5ad3bfc6fdae4f045",
+			"first": ["aadorp", "aafjes", "aafkes", "aagjes", "aagten", "aaiden", "aaigem", "aaiing"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 25479,
+			"sha256": "4dc6ee86a668891f5b6c995f7e41a7bed31c89b3b2ca86a9e45f17e0c40190f9",
+			"first": [
+				"aaftink",
+				"aaibaar",
+				"aaibare",
+				"aaitjes",
+				"aalbeek",
+				"aalbeke",
+				"aalbers",
+				"aalborg"
+			]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null],
+			"wrong": [["ij"], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 573,
+			"sha256": "0eb1ea918c8d50aae9bf12f78ef28622cd78e2523964c3e935b5ab581615cee0",
+			"first": ["afbĳt", "afkĳk", "aflĳn", "afmĳn", "afrĳd", "afrĳs", "afwĳk", "afwĳs"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, "ij", null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 117,
+			"sha256": "0a0baf45f314e5d8d107357d120448756f4a6380de7a9cd515d6205452484a1a",
+			"first": ["afĳn", "anĳs", "azĳn", "beĳe", "beĳk", "beĳl", "blĳa", "blĳd"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, "e", null, null, null],
+			"wrong": [["r"], [], [], [], []],
+			"absent": "AST",
+			"allowIj": true,
+			"count": 185,
+			"sha256": "238a42058ab73287b8dfa322119f0600f55ae19357ad1addcd6e9ce69e17db6c",
+			"first": ["beerf", "beier", "beĳer", "beker", "bekir", "bemer", "berde", "beren"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": ["r", "e", null, null, null, null],
+			"wrong": [[], [], [], ["u"], [], []],
+			"absent": "xyz",
+			"allowIj": true,
+			"count": 26,
+			"sha256": "56ba50bc12149fea75f183dc40160d6fee290964f50848060f0c8b5cdf248a57",
+			"first": ["reahus", "rectum", "reerug", "regout", "rellum", "relouw", "remous", "renaud"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, "i", "j", null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "q-é",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "nl-NL",
+			"exact": ["q", "q", null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 4634,
+			"sha256": "e5e2ab502cbfc7a6930f61356ca28bb6a15678d2ce2170839b6700ae0bfeed32",
+			"first": ["aads", "aagt", "aaij", "aait", "aaks", "aalt", "aamt", "aapt"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null],
+			"wrong": [[], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 9334,
+			"sha256": "304edf2cce8c0983fe2da277ffe4750e5e678f5183c356c2fd8ee367379a6ccd",
+			"first": ["aafje", "aafke", "aagje", "aaide", "aaien", "aalfs", "aalst", "aalts"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 16756,
+			"sha256": "ddede8b3e8cb25dcc95b347ad62690e4aaf2eae22a8f1cd5f2d4be9c7a114c3a",
+			"first": ["aadorp", "aafjes", "aafkes", "aagjes", "aagten", "aaiden", "aaigem", "aaiing"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 24586,
+			"sha256": "574f3d59ec3d3f74704be7501a1abdf61cfb1d05d43f1b105afcb26acc757791",
+			"first": [
+				"aaftink",
+				"aaibaar",
+				"aaibare",
+				"aaitjes",
+				"aalbeek",
+				"aalbeke",
+				"aalbers",
+				"aalborg"
+			]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, null, null, null],
+			"wrong": [["ij"], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 259,
+			"sha256": "8c4e21f101212ef57e97a9f0c30b252860c964e4d3ffd33652629f6e5b7947b5",
+			"first": ["abdij", "afijn", "afrij", "aijen", "anijs", "azijn", "baaij", "beije"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, "ij", null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 23,
+			"sha256": "31afbd9719f3aaa634f12a5496aa0cabb2189565e1dd21ef87740c36f7d306ac",
+			"first": ["aaij", "beij", "blij", "brij", "deij", "feij", "glij", "heij"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, "e", null, null, null],
+			"wrong": [["r"], [], [], [], []],
+			"absent": "AST",
+			"allowIj": false,
+			"count": 168,
+			"sha256": "f66173461e53582940729994cd9b872993bde116d64a82efa24a3524bd1a9b9c",
+			"first": ["beerf", "beier", "beker", "bekir", "bemer", "berde", "beren", "berge"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": ["r", "e", null, null, null, null],
+			"wrong": [[], [], [], ["u"], [], []],
+			"absent": "xyz",
+			"allowIj": false,
+			"count": 26,
+			"sha256": "56ba50bc12149fea75f183dc40160d6fee290964f50848060f0c8b5cdf248a57",
+			"first": ["reahus", "rectum", "reerug", "regout", "rellum", "relouw", "remous", "renaud"]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": [null, null, "i", "j", null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "q-é",
+			"allowIj": false,
+			"count": 228,
+			"sha256": "b08f3555cc9a09084c794b1769a4fdc18776ad1c322acd5f298cc61c1f73cdf6",
+			"first": [
+				"baijens",
+				"beijert",
+				"beijing",
+				"beijnes",
+				"beijver",
+				"blijden",
+				"blijder",
+				"blijdst"
+			]
+		},
+		{
+			"locale": "nl-NL",
+			"exact": ["q", "q", null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 2894,
+			"sha256": "0da0492482cd8e77482e8574d08d71bd315f1a4f48ee9f76fe950bae155266fb",
+			"first": ["aclu", "acth", "afdc", "aids", "ansi", "asap", "awol", "abby"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null],
+			"wrong": [[], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 4550,
+			"sha256": "c3047c2f410c1b1af5ac1892886f42f7f1e5bde362202d5ac1ce4f836c0918fd",
+			"first": ["afaik", "anzus", "ascii", "aspca", "awacs", "aaron", "abbas", "abdul"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 6493,
+			"sha256": "d2b25a40220b7ab7ac02691bd53b6f2ac4e8044b82a97a5169dbe8202165eb7d",
+			"first": ["aachen", "abbott", "abrams", "acadia", "achebe", "acosta", "addams", "adhara"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 7328,
+			"sha256": "37c3b8b85442add243d610a5933a8109b9d86c2b3f40e7d4d9e59b66273cd2ce",
+			"first": [
+				"aaliyah",
+				"abbasid",
+				"abelard",
+				"abelson",
+				"abidjan",
+				"abigail",
+				"abilene",
+				"abraham"
+			]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null],
+			"wrong": [["ij"], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, "ij", null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, "e", null, null, null],
+			"wrong": [["r"], [], [], [], []],
+			"absent": "AST",
+			"allowIj": true,
+			"count": 68,
+			"sha256": "901a5a849654d9e5997df55bf5dc1b051d339e8eba21b0c3cd6e5e30193ca195",
+			"first": ["berle", "berry", "beryl", "beyer", "deere", "derby", "derek", "fermi"]
+		},
+		{
+			"locale": "en-US",
+			"exact": ["r", "e", null, null, null, null],
+			"wrong": [[], [], [], ["u"], [], []],
+			"absent": "xyz",
+			"allowIj": true,
+			"count": 4,
+			"sha256": "9ff61cf5c96ed895226bbebe22e5714f1804b2212c916eceda066fcb809c5a22",
+			"first": ["reuben", "recoup", "rectum", "rescue"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, "i", "j", null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "q-é",
+			"allowIj": true,
+			"count": 1,
+			"sha256": "cc495debc1aa31882a097446d16918acc6e10c590a5cf9ed0f255b3824c3bb42",
+			"first": ["beijing"]
+		},
+		{
+			"locale": "en-US",
+			"exact": ["q", "q", null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 2894,
+			"sha256": "0da0492482cd8e77482e8574d08d71bd315f1a4f48ee9f76fe950bae155266fb",
+			"first": ["aclu", "acth", "afdc", "aids", "ansi", "asap", "awol", "abby"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null],
+			"wrong": [[], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 4550,
+			"sha256": "c3047c2f410c1b1af5ac1892886f42f7f1e5bde362202d5ac1ce4f836c0918fd",
+			"first": ["afaik", "anzus", "ascii", "aspca", "awacs", "aaron", "abbas", "abdul"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 6493,
+			"sha256": "d2b25a40220b7ab7ac02691bd53b6f2ac4e8044b82a97a5169dbe8202165eb7d",
+			"first": ["aachen", "abbott", "abrams", "acadia", "achebe", "acosta", "addams", "adhara"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 7328,
+			"sha256": "37c3b8b85442add243d610a5933a8109b9d86c2b3f40e7d4d9e59b66273cd2ce",
+			"first": [
+				"aaliyah",
+				"abbasid",
+				"abelard",
+				"abelson",
+				"abidjan",
+				"abigail",
+				"abilene",
+				"abraham"
+			]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, null, null, null],
+			"wrong": [["ij"], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 5,
+			"sha256": "6e6d8e66dcf92368828d071d2486ce4d5e9010b2bca923b5fa9f3313af0bccb0",
+			"first": ["dijon", "meiji", "ouija", "bijou", "hijab"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, "ij", null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, "e", null, null, null],
+			"wrong": [["r"], [], [], [], []],
+			"absent": "AST",
+			"allowIj": false,
+			"count": 68,
+			"sha256": "901a5a849654d9e5997df55bf5dc1b051d339e8eba21b0c3cd6e5e30193ca195",
+			"first": ["berle", "berry", "beryl", "beyer", "deere", "derby", "derek", "fermi"]
+		},
+		{
+			"locale": "en-US",
+			"exact": ["r", "e", null, null, null, null],
+			"wrong": [[], [], [], ["u"], [], []],
+			"absent": "xyz",
+			"allowIj": false,
+			"count": 4,
+			"sha256": "9ff61cf5c96ed895226bbebe22e5714f1804b2212c916eceda066fcb809c5a22",
+			"first": ["reuben", "recoup", "rectum", "rescue"]
+		},
+		{
+			"locale": "en-US",
+			"exact": [null, null, "i", "j", null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "q-é",
+			"allowIj": false,
+			"count": 1,
+			"sha256": "cc495debc1aa31882a097446d16918acc6e10c590a5cf9ed0f255b3824c3bb42",
+			"first": ["beijing"]
+		},
+		{
+			"locale": "en-US",
+			"exact": ["q", "q", null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 2882,
+			"sha256": "4c529cc24c4437d935754e1fc1541e026014f7ea2896dfea3ff4d0a5ebf8137a",
+			"first": ["aclu", "acth", "afdc", "aids", "ansi", "asap", "awol", "abby"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null],
+			"wrong": [[], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 4531,
+			"sha256": "f2b531857c05a24a1f7d2896d654ff66424826a247b8c6ed96aa2d359eca335b",
+			"first": ["afaik", "anzus", "ascii", "aspca", "awacs", "aaron", "abbas", "abdul"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 6482,
+			"sha256": "d1fa1d660fe25d834afd542cff7cdfceff0886b6ae580d05762ebbfeabca84a3",
+			"first": ["aachen", "abbott", "abrams", "acadia", "achebe", "acosta", "addams", "adhara"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 7292,
+			"sha256": "dfb8ca4a47195a6b770aa052ed19a6d1f6cd846ab82f957f1a7addd9e476c1cf",
+			"first": [
+				"aaliyah",
+				"abbasid",
+				"abelard",
+				"abelson",
+				"abidjan",
+				"abigail",
+				"abilene",
+				"abraham"
+			]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null],
+			"wrong": [["ij"], [], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, "ij", null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, "e", null, null, null],
+			"wrong": [["r"], [], [], [], []],
+			"absent": "AST",
+			"allowIj": true,
+			"count": 67,
+			"sha256": "bf1c75ab3f970aaca2c0c4a36a50bb3f2a6943bcd18856fba53b14427177d747",
+			"first": ["berle", "berry", "beryl", "deere", "derby", "derek", "fermi", "gerry"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": ["r", "e", null, null, null, null],
+			"wrong": [[], [], [], ["u"], [], []],
+			"absent": "xyz",
+			"allowIj": true,
+			"count": 4,
+			"sha256": "9ff61cf5c96ed895226bbebe22e5714f1804b2212c916eceda066fcb809c5a22",
+			"first": ["reuben", "recoup", "rectum", "rescue"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, "i", "j", null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "q-é",
+			"allowIj": true,
+			"count": 1,
+			"sha256": "cc495debc1aa31882a097446d16918acc6e10c590a5cf9ed0f255b3824c3bb42",
+			"first": ["beijing"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": ["q", "q", null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": true,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 2882,
+			"sha256": "4c529cc24c4437d935754e1fc1541e026014f7ea2896dfea3ff4d0a5ebf8137a",
+			"first": ["aclu", "acth", "afdc", "aids", "ansi", "asap", "awol", "abby"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null],
+			"wrong": [[], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 4531,
+			"sha256": "f2b531857c05a24a1f7d2896d654ff66424826a247b8c6ed96aa2d359eca335b",
+			"first": ["afaik", "anzus", "ascii", "aspca", "awacs", "aaron", "abbas", "abdul"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 6482,
+			"sha256": "d1fa1d660fe25d834afd542cff7cdfceff0886b6ae580d05762ebbfeabca84a3",
+			"first": ["aachen", "abbott", "abrams", "acadia", "achebe", "acosta", "addams", "adhara"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 7292,
+			"sha256": "dfb8ca4a47195a6b770aa052ed19a6d1f6cd846ab82f957f1a7addd9e476c1cf",
+			"first": [
+				"aaliyah",
+				"abbasid",
+				"abelard",
+				"abelson",
+				"abidjan",
+				"abigail",
+				"abilene",
+				"abraham"
+			]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, null, null, null],
+			"wrong": [["ij"], [], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 5,
+			"sha256": "6e6d8e66dcf92368828d071d2486ce4d5e9010b2bca923b5fa9f3313af0bccb0",
+			"first": ["dijon", "meiji", "ouija", "bijou", "hijab"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, "ij", null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, "e", null, null, null],
+			"wrong": [["r"], [], [], [], []],
+			"absent": "AST",
+			"allowIj": false,
+			"count": 67,
+			"sha256": "bf1c75ab3f970aaca2c0c4a36a50bb3f2a6943bcd18856fba53b14427177d747",
+			"first": ["berle", "berry", "beryl", "deere", "derby", "derek", "fermi", "gerry"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": ["r", "e", null, null, null, null],
+			"wrong": [[], [], [], ["u"], [], []],
+			"absent": "xyz",
+			"allowIj": false,
+			"count": 4,
+			"sha256": "9ff61cf5c96ed895226bbebe22e5714f1804b2212c916eceda066fcb809c5a22",
+			"first": ["reuben", "recoup", "rectum", "rescue"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": [null, null, "i", "j", null, null, null],
+			"wrong": [[], [], [], [], [], [], []],
+			"absent": "q-é",
+			"allowIj": false,
+			"count": 1,
+			"sha256": "cc495debc1aa31882a097446d16918acc6e10c590a5cf9ed0f255b3824c3bb42",
+			"first": ["beijing"]
+		},
+		{
+			"locale": "en-GB",
+			"exact": ["q", "q", null, null],
+			"wrong": [[], [], [], []],
+			"absent": "",
+			"allowIj": false,
+			"count": 0,
+			"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+			"first": []
+		}
+	]
+}
