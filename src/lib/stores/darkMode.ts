@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { postJsonBestEffort, setCookie } from '$lib/utils/client-sync';
 
 // The theme has already been applied to <html> before paint by the inline
@@ -8,6 +8,18 @@ import { postJsonBestEffort, setCookie } from '$lib/utils/client-sync';
 const initialDark = browser ? document.documentElement.classList.contains('dark') : false;
 
 export const darkMode = writable<boolean>(initialDark);
+
+/** True after the visitor changes the theme in this page load. */
+let chosen = false;
+
+/**
+ * Persist the preference to the server (source of truth) and update the readable
+ * theme cookie for instant, flash-free subsequent loads.
+ */
+function persist(isDark: boolean): void {
+	setCookie('theme', isDark ? 'dark' : 'light', 34_560_000);
+	postJsonBestEffort('/api/preferences', { darkMode: isDark });
+}
 
 if (browser) {
 	let first = true;
@@ -24,13 +36,24 @@ if (browser) {
 			return;
 		}
 
-		// Persist the preference to the server (source of truth) and update the
-		// readable theme cookie for instant, flash-free subsequent loads.
-		setCookie('theme', isDark ? 'dark' : 'light', 34_560_000);
-		postJsonBestEffort('/api/preferences', { darkMode: isDark });
+		persist(isDark);
 	});
 }
 
+/**
+ * Apply the theme of the /api/session response. The response can be older than a
+ * choice that the visitor made after the page load. That choice stays, and the
+ * app stores it again.
+ */
+export function setDarkModeFromServer(serverDark: boolean): void {
+	const current = get(darkMode);
+	// Only update if the server disagrees, to avoid a redundant write-back.
+	if (current === serverDark) return;
+	if (chosen) persist(current);
+	else darkMode.set(serverDark);
+}
+
 export function toggleDarkMode() {
+	chosen = true;
 	darkMode.update((n) => !n);
 }
