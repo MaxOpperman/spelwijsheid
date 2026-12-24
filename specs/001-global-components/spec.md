@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Validated: 2026-12-23. The earlier status was "Complete". See "Validation" for the open work.
+Partially complete. Updated: 2026-12-24. FR-005 and FR-009 are implemented. The Spelwijze logic in the global components and some fixed English labels are open. See "Validation".
 
 ## Context
 
@@ -34,7 +34,7 @@ As a developer, I can compose a new page from shared primitives without copying 
 - **FR-002**: Keep navigation behavior in one component boundary. The component must support active routes, desktop submenus, mobile navigation, keyboard access, and closing menus after navigation.
 - **FR-003**: Keep theme and locale controls reusable and accessible. Controls must expose an accessible name, visible focus state, and state through ARIA attributes where applicable.
 - **FR-004**: Provide a configurable `StatsPanel` primitive for a title, metric items, optional current value, and optional distribution or detail rows. Game-specific formatting and labels remain inputs or slots.
-- **FR-005**: Provide shared primitives for `Panel`, `Button`, `LoadingState`, `EmptyState`, `Modal`, and `ProgressBar` where the same structure occurs in more than one route or component.
+- **FR-005**: Provide shared primitives for `Panel`, `Button`, `LoadingState`, `Modal`, and `ProgressBar` where the same structure occurs in more than one route or component. Decision (2026-12-24): `EmptyState` is removed, because it had no consumer and no planned change uses it. The maintainer confirms this decision in the pull request review.
 - **FR-006**: Shared primitives must use i18n keys supplied by the caller or existing common keys. They must not hard-code game-specific copy.
 - **FR-007**: Shared primitives must support light and dark themes through the global CSS tokens. They must not introduce route-specific colors or inline theme values.
 - **FR-008**: Shared components must preserve responsive behavior at the existing mobile breakpoint and must not cause horizontal overflow.
@@ -74,19 +74,31 @@ As a developer, I can compose a new page from shared primitives without copying 
 
 ## Validation
 
-Validated on 2026-12-23 against commit `64d442c`. The validation used the source code, `pnpm check`, `pnpm check:style`, the unit suite (195 tests passed), and four e2e runs.
+Validated on 2026-12-24 with the source code, the component tests, and the full e2e suite.
 
-| Acceptance criterion                                         | Result  | Evidence                                                                                                                                   |
-| ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Each primitive has one contract and one owner                | Met     | All primitives are in `src/lib/components/` and have typed props.                                                                          |
-| The three statistics panels use the shared layout            | Met     | Queens, Wordle, and Impossible Wordle use `StatsPanel`.                                                                                    |
-| Header, language, theme, modal, and menu keep their behavior | Partial | E2e tests cover all controls except the modal. The games menu test failed in one of four runs. The probable cause is test timing.          |
-| Keyboard and screen-reader checks cover the primitives       | Not met | One e2e test covers `Escape` in the language menu. No test covers the modal, the arrow keys, or focus return.                              |
-| Type check, component tests, and e2e tests pass              | Partial | The type check passes. No component test exists.                                                                                           |
-| Global components contain no route logic                     | Not met | `GameState.svelte`, `GameView.svelte`, and `WelcomeScreen.svelte` contain Spelwijze logic. See FR-009 in `008-server-structure-and-tests`. |
+| Acceptance criterion                                         | Result  | Evidence                                                                                                                                                             |
+| ------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Each primitive has one contract and one owner                | Met     | All primitives are in `src/lib/components/` and have typed props.                                                                                                    |
+| The three statistics panels use the shared layout            | Met     | Queens, Wordle, and Impossible Wordle use `StatsPanel`.                                                                                                              |
+| Header, language, theme, modal, and menu keep their behavior | Met     | The e2e tests cover all these controls. `test-e2e/game-flow.spec.ts` covers the modal in a real browser.                                                             |
+| Keyboard and screen-reader checks cover the primitives       | Partial | `test/components/` covers the keyboard, the focus, the roles, the names, and the states of the menu, selector, toggle, and modal. No test used a real screen reader. |
+| Type check, component tests, and e2e tests pass              | Met     | `pnpm check`, all unit and component tests, and all e2e tests pass.                                                                                                  |
+| Global components contain no route logic                     | Not met | `GameState.svelte`, `GameView.svelte`, and `WelcomeScreen.svelte` contain Spelwijze logic. See FR-009 in `008-server-structure-and-tests`.                           |
+
+### Findings
+
+The component tests found these defects. All of them are corrected.
+
+1. Shift+Tab moved the focus out of `Modal` immediately after it opened.
+2. Escape did not close the submenus and the mobile menu of the header. It now closes them and returns the focus to the button that opened them.
+3. The arrow symbol was part of the accessible name of the submenu buttons.
+4. `SegmentedControl` put the name of the form field in the accessible name of each option, for example "length 5".
 
 ### Open Work
 
-- [ ] **FR-005**: Use `Button` and `EmptyState` in the application, or remove them. Neither component has a consumer.
-- [ ] **FR-006**: Remove the hard-coded English default label `Progress` from `ProgressBar.svelte`.
-- [ ] **FR-009**: Add keyboard and focus tests for the menu, selector, toggle, and modal.
+- [x] **FR-005**: Use `Button` in the application, and remove `EmptyState`. See "Adoption Decisions" in `003-generic-components`.
+- [x] **FR-006**: Remove the hard-coded English default label `Progress` from `ProgressBar.svelte`. The caller must supply the label.
+- [ ] **FR-006**: Translate the fixed English labels `Toggle dark mode` in `DarkModeToggle.svelte` and `Toggle menu` in `Header.svelte`.
+- [x] **FR-009**: Add keyboard and focus tests for the menu, selector, toggle, and modal.
+- [ ] **FR-009**: Do a check with a real screen reader.
+- [ ] Move `GameState`, `GameView`, and `WelcomeScreen` out of the global components. FR-009 in `008-server-structure-and-tests` does this work.
