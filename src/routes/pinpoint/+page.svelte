@@ -36,7 +36,7 @@
 		'#bfdbfe', // lightest
 		'#93c5fd',
 		'#60a5fa',
-		'#3b82f6',
+		'#2b70e8',
 		'#1d4ed8' // darkest
 	];
 
@@ -209,17 +209,17 @@
 	.generation-error {
 		margin: 0 0 1rem;
 		padding: 0.75rem 1rem;
-		border: 1px solid #dc2626;
+		border: 1px solid var(--color-error);
 		border-radius: 8px;
-		background: #fef2f2;
-		color: #991b1b;
+		background: var(--color-error-bg);
+		color: var(--color-text);
 	}
 
 	/* Board */
 	.board {
 		border-radius: 12px;
 		overflow: hidden;
-		box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+		box-shadow: var(--shadow-panel);
 		margin-bottom: 1rem;
 	}
 
@@ -242,7 +242,6 @@
 		font-size: 0.75rem;
 		font-weight: 600;
 		letter-spacing: 0.12em;
-		opacity: 0.65;
 	}
 
 	.clue-bonus {
@@ -267,7 +266,7 @@
 
 	.failed-band {
 		background-color: var(--color-warning) !important;
-		color: var(--color-surface) !important;
+		color: var(--color-on-warning) !important;
 	}
 
 	/* Previous wrong guesses */
@@ -296,7 +295,6 @@
 	.guess-form input {
 		flex: 1;
 		border: none;
-		outline: none;
 		font-size: 1rem;
 		font-family: inherit;
 		background: transparent;
@@ -323,6 +321,7 @@
 
 	.guess-form button:hover:not(:disabled) {
 		background: var(--color-primary-light);
+		color: var(--color-primary-hover) !important;
 	}
 
 	.guess-form button:disabled {
@@ -376,7 +375,7 @@
 
 	.start-btn {
 		background: var(--color-primary);
-		color: #fff;
+		color: var(--color-on-primary);
 		border: none;
 		border-radius: 8px;
 		padding: 0.75rem 2.5rem;

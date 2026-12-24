@@ -129,7 +129,7 @@
 		border: 2px solid var(--color-primary-light);
 		padding: 2rem;
 		border-radius: 12px;
-		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.welcome-icon {
@@ -154,7 +154,7 @@
 		border: 2px solid var(--color-primary-light);
 		border-radius: 12px;
 		padding: 2rem;
-		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.challenge-section {
@@ -287,7 +287,7 @@
 		font-weight: 600;
 		cursor: pointer;
 		transition: all 0.2s ease;
-		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.continue-button-hero {
@@ -297,7 +297,7 @@
 	.start-button-hero:hover,
 	.continue-button-hero:hover {
 		transform: translateY(-1px);
-		box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+		box-shadow: var(--shadow-menu);
 	}
 
 	.start-button-hero:hover {

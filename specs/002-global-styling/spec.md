@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Validated: 2026-12-23. The earlier status was "Complete". See "Validation" for the open work.
+Complete. Validated: 2026-12-24. See "Validation".
 
 ## Context
 
@@ -75,25 +75,44 @@ As a mobile player, shared controls remain usable, text fits its container, and 
 - Keyboard focus, reduced-motion behavior, contrast, and narrow viewport behavior are verified for shared controls.
 - Game-specific styles remain scoped to the game that owns the behavior.
 
+## Local Colors
+
+These colors stay in the component that owns them. `test/global-styling.spec.ts` fails if a different component contains a color literal.
+
+| Owner                               | Local colors                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `pinpoint` and its how-to-play page | The five blue clue bands, their text colors, and the label for a clue that was not used.                         |
+| `queens`                            | The region colors in `game.ts`, the queen and cross marks, the cell focus outline, and the confetti colors.      |
+| `wordle` and `wordle-impossible`    | The confetti colors. Tile and key states use tokens.                                                             |
+| `DarkModeToggle`                    | The sun, moon, and sky illustration.                                                                             |
+| `about/you`                         | The green and orange confidence badges. Each badge sets its text and its background, so the theme has no effect. |
+
+The queens cells keep light region colors in both themes. Thus, the focus outline on a cell is dark and is inside the cell. It does not use `--color-focus`.
+
 ## Validation
 
-Validated on 2026-12-23 against commit `64d442c`. Contrast values use the WCAG 2 formula and the token values in `src/app.css`.
+Validated on 2026-12-24. Contrast values use the WCAG 2 formula and the token values in `src/app.css`.
 
-| Acceptance criterion                                   | Result  | Evidence                                                                                                                  |
-| ------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Tokens and theme values are documented                 | Met     | `src/app.css` groups the tokens and supplies light and dark values.                                                       |
-| Shared styles have one source and no raw colors        | Not met | 17 Svelte files contain color literals. Some are valid game colors, but `ConsentBanner` and `Header` are shared controls. |
-| Dark mode, global style, and responsive e2e tests pass | Met     | These tests passed in all four runs.                                                                                      |
-| Type check and test suites pass                        | Partial | The type check and unit suite pass. The full e2e suite passed in two of four runs. The failed tests are not style tests.  |
-| Focus, motion, contrast, and narrow view are verified  | Not met | The global reduced-motion rule exists. Contrast and focus have the defects below.                                         |
-| Game styles stay in the game that owns them            | Met     | Game styles are scoped to their components.                                                                               |
+| Acceptance criterion                                   | Result | Evidence                                                                                                                                         |
+| ------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tokens and theme values are documented                 | Met    | `src/app.css` groups the tokens and supplies light and dark values. "Local Colors" lists the exceptions.                                         |
+| Shared styles have one source and no raw colors        | Met    | `test/global-styling.spec.ts` rejects color literals, undefined tokens, and fixed layers in components.                                          |
+| Dark mode, global style, and responsive e2e tests pass | Met    | The full e2e suite (46 tests) passed in three of three runs on the combined branch.                                                              |
+| Type check and test suites pass                        | Met    | The type check, style check, unit suite, and full e2e suite pass.                                                                                |
+| Focus, motion, contrast, and narrow view are verified  | Met    | The unit test checks the token pairs in both themes. The new e2e tests check focus outlines, reduced motion, and a 320 px viewport on 16 routes. |
+| Game styles stay in the game that owns them            | Met    | Game styles are scoped to their components.                                                                                                      |
+
+The older e2e tests were not stable before. `008-server-structure-and-tests` FR-012 corrected them.
+
+A temporary browser script calculated the contrast of the text that each route shows, in both themes, at 1280 px and 320 px. It found no text below the WCAG AA minimum. Disabled controls were not included. The Pinpoint board used test data, because the AI service was not available.
 
 ### Open Work
 
-- [ ] **FR-012**: Correct the light theme contrast. `--color-text-muted` on `--color-surface` is 2.56:1, and `--color-text-light` on `--color-bg-0` is 4.34:1. Normal text needs 4.5:1.
-- [ ] **FR-007**: Correct the light theme focus color. `--color-focus` on `--color-surface` is 2.15:1. A focus indicator needs 3:1.
-- [ ] **FR-007**: Restore the focus outline in `wordle`, `wordle-impossible`, `spelwijze-solver`, and `pinpoint`. These routes set `outline: none`. Some of them use a different focus style as a replacement.
-- [ ] **FR-001**: Use the `--layer-*` tokens. `Header`, `LangDropdown`, and `ConsentBanner` use fixed values from 999 to 10000.
-- [ ] **FR-002**: Replace color literals in shared controls with tokens. Document the game colors that stay local.
-- [ ] **FR-005**: Remove the unused `.spinner` styles from the two Wordle routes. They refer to the undefined token `--color-theme-1-rgb`.
-- [ ] **FR-012**: Add an automated contrast check for the token pairs.
+- [x] **FR-012**: Correct the light theme contrast. On `--color-bg-0`, the darkest page color, `--color-text-muted` is now 4.61:1 and `--color-text-light` is 6.92:1. The check found more defects. These tokens also changed: light `--color-accent` and `--color-error`, and dark `--color-bg-2` and `--color-error`.
+- [x] **FR-007**: Correct the light theme focus color. `--color-focus` is now 3.79:1 on `--color-surface` and 3.46:1 on `--color-bg-0`.
+- [x] **FR-007**: Restore the focus outline in `wordle`, `wordle-impossible`, `spelwijze-solver`, and `pinpoint`. All four routes use the global focus style.
+- [x] **FR-001**: Use the `--layer-*` tokens in `Header`, `LangDropdown`, and `ConsentBanner`. The new token `--layer-menu` puts the language menu above its backdrop.
+- [x] **FR-002**: Replace color literals in shared controls with tokens. "Local Colors" documents the game colors that stay local.
+- [x] **FR-005**: Remove the unused `.spinner` styles from the two Wordle routes.
+- [x] **FR-009**: Correct the horizontal overflow at 320 px in `wordle-solver`, `spelwijze-solver`, its how-to-play page, and the Spelwijze game header.
+- [x] **FR-012**: Add an automated contrast check for the token pairs in `test/global-styling.spec.ts`.

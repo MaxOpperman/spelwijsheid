@@ -118,7 +118,7 @@
 	}
 
 	.invalid-queen {
-		color: darkred;
+		color: var(--color-error);
 		font-weight: bold;
 	}
 

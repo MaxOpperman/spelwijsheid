@@ -88,6 +88,11 @@
 	}
 
 	@media (max-width: 480px) {
+		.segmented-control {
+			flex-wrap: wrap;
+			justify-content: center;
+		}
+
 		.segment {
 			padding-inline: var(--space-2);
 		}

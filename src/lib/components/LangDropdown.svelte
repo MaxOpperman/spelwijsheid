@@ -157,13 +157,13 @@
 		width: 1.4em;
 		height: 1.4em;
 		border-radius: 50%;
-		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+		box-shadow: 0 0 0 1px var(--color-border);
 		flex-shrink: 0;
 	}
 
 	.arrow {
 		font-size: 0.55rem;
-		opacity: 0.6;
+		color: var(--color-text-light);
 		transition: transform 0.2s ease;
 	}
 
@@ -174,7 +174,7 @@
 	.backdrop {
 		position: fixed;
 		inset: 0;
-		z-index: 999;
+		z-index: var(--layer-backdrop);
 	}
 
 	.lang-menu {
@@ -182,12 +182,12 @@
 		top: calc(100% + 4px);
 		right: 0;
 		background: var(--color-surface);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+		box-shadow: var(--shadow-menu);
 		border-radius: 8px;
 		padding: 0.4rem 0;
 		list-style: none;
 		margin: 0;
-		z-index: 1000;
+		z-index: var(--layer-menu);
 		min-width: 160px;
 	}
 

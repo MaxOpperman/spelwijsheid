@@ -55,12 +55,12 @@
 		box-sizing: border-box;
 		border-radius: 2px;
 		border-width: 2px;
-		color: rgba(0, 0, 0, 0.7);
+		color: var(--color-text);
 	}
 
 	.missing {
-		background: rgba(255, 255, 255, 0.5);
-		color: rgba(0, 0, 0, 0.5);
+		background: var(--color-bg-0);
+		color: var(--color-text-muted);
 	}
 
 	.close {
