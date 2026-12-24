@@ -218,7 +218,7 @@ The compose stack also starts a `postgres:17-alpine` database (with a persistent
 
 ### Self-Hosted with GitHub Actions
 
-See the `runner/` directory for instructions on setting up a self-hosted GitHub Actions runner. You can customize the host port by setting the `HOST_PORT` GitHub repository secret in your repository settings.
+See [`runner/README.md`](runner/README.md) for instructions on setting up a self-hosted GitHub Actions runner. You can customize the host port by setting the `HOST_PORT` GitHub repository secret in your repository settings.
 
 ### AI-powered games (Ollama)
 

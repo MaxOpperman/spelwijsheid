@@ -7,13 +7,15 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   build:
+    # A manual start can select a different branch. Only `main` can go to production.
+    if: github.repository == 'MaxOpperman/spelwijsheid' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    outputs:
-      image-tag: ${{ steps.lowercase.outputs.owner }}
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,19 +47,32 @@ jobs:
           build-args: |
             BASE_PATH=
 
+  # Do not add a trigger to this workflow that a fork can start. See runner/README.md.
   deploy:
+    if: github.repository == 'MaxOpperman/spelwijsheid' && github.ref == 'refs/heads/main'
     runs-on: self-hosted
     needs: build
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout code
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
 
-      - name: Login to GitHub Container Registry
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | sudo -E docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Check that the runner has the current Compose file
+        run: |
+          if ! cmp docker-compose.yml /etc/spelwijsheid/docker-compose.yml; then
+            echo "::error::The runner has a different Compose file. Rebuild the runner. See runner/README.md."
+            exit 1
+          fi
 
+      # The command is runner/deploy.sh. runner/sudoers lists the variables that it receives.
       - name: Pull and deploy with Docker Compose
         env:
-          SPELWIJSHEID_IMAGE: ghcr.io/${{ needs.build.outputs.image-tag }}/spelwijsheid:latest
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOST_PORT: ${{ secrets.HOST_PORT }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -68,9 +83,4 @@ jobs:
           OLLAMA_API_URL: ${{ secrets.OLLAMA_API_URL }}
           OLLAMA_MODEL: ${{ secrets.OLLAMA_MODEL }}
           OLLAMA_TIMEOUT_MS: ${{ secrets.OLLAMA_TIMEOUT_MS }}
-        run: |
-          sudo -E docker compose pull spelwijsheid
-          sudo -E docker compose up -d --no-build
-
-      - name: Clean up old images
-        run: sudo docker image prune -af --filter "until=24h"
+        run: sudo --non-interactive /usr/local/sbin/spelwijsheid-deploy
