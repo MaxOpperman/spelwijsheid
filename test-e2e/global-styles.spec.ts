@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { openPage } from './helpers';
 
 test.describe('Global styles', () => {
 	test('applies the global layout and typography contract', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 
 		const styles = await page.evaluate(() => {
 			const root = getComputedStyle(document.documentElement);
@@ -29,7 +30,7 @@ test.describe('Global styles', () => {
 	});
 
 	test('updates global colors when dark mode is enabled', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 		await expect(page.getByRole('dialog')).toBeVisible();
 
 		const initialColor = await page.evaluate(() =>
@@ -51,7 +52,7 @@ test.describe('Global styles', () => {
 
 	test('switches the shared header to its mobile layout', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
-		await page.goto('/');
+		await openPage(page, '/');
 
 		const menuButton = page.getByRole('button', { name: 'Toggle menu' });
 		await expect(menuButton).toBeVisible();

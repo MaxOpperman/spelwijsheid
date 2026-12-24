@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const DB_PORT = 5433;
-const APP_PORT = 4173;
+// Set these variables to run the suite at the same time as a different checkout.
+const DB_PORT = Number(process.env.E2E_DB_PORT ?? 5433);
+const APP_PORT = Number(process.env.E2E_APP_PORT ?? 4173);
 const DATABASE_URL = `postgres://postgres:postgres@127.0.0.1:${DB_PORT}/postgres`;
 
 export default defineConfig({
@@ -9,7 +10,10 @@ export default defineConfig({
 	testMatch: '**/*.spec.ts',
 	fullyParallel: false,
 	workers: 1,
-	reporter: 'list',
+	// A retry hides an unstable test. Correct the test or the defect instead.
+	retries: 0,
+	forbidOnly: !!process.env.CI,
+	reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
 	use: {
 		baseURL: `http://localhost:${APP_PORT}`,
 		trace: 'retain-on-failure'

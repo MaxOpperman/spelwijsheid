@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { openPage } from './helpers';
 
 test.describe('Home page', () => {
 	test('loads and shows the primary navigation', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 		await expect(page).toHaveTitle(/Home/i);
 
 		const nav = page.locator('nav').first();
@@ -13,7 +14,7 @@ test.describe('Home page', () => {
 	});
 
 	test('can navigate to the About page', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 		await page.locator('nav').first().getByRole('link', { name: 'About' }).click();
 		await expect(page).toHaveURL(/\/about\/?$/);
 		await expect(page.getByRole('heading', { name: /About the Spelwijsheid app/i })).toBeVisible();

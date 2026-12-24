@@ -44,6 +44,9 @@
 			}
 		} catch {
 			/* offline / best-effort */
+		} finally {
+			// The e2e tests wait for this signal before their first action.
+			document.documentElement.dataset.appReady = 'true';
 		}
 	});
 </script>

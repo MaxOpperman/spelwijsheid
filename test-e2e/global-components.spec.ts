@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { openPage } from './helpers';
 
 test.describe('Global components', () => {
 	test('renders the shared header on every primary page', async ({ page }) => {
 		for (const path of ['/', '/about', '/wordle', '/queens']) {
-			await page.goto(path);
+			await openPage(page, path);
 			await expect(page.locator('header')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Toggle dark mode' })).toBeVisible();
 			await expect(page.getByRole('button', { name: /Select language/i })).toBeVisible();
@@ -11,7 +12,7 @@ test.describe('Global components', () => {
 	});
 
 	test('opens and closes the language menu', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 
 		const languageButton = page.getByRole('button', { name: /Select language/i });
 		await languageButton.click();
@@ -25,7 +26,7 @@ test.describe('Global components', () => {
 	});
 
 	test('toggles the games submenu and closes it after navigation', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 
 		const gamesButton = page.getByRole('button', { name: /Games/i });
 		await gamesButton.click();
@@ -38,7 +39,7 @@ test.describe('Global components', () => {
 	});
 
 	test('dismisses the consent banner through the essential-only action', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 
 		const banner = page.getByRole('dialog');
 		await expect(banner).toBeVisible();
