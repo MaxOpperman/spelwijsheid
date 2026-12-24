@@ -1,59 +1,38 @@
+/** The totals of the won games of one board size. All times are in seconds. */
+export interface SizeTimes {
+	size: number;
+	count: number;
+	totalTime: number;
+	fastestTime: number;
+}
+
 export interface QueensStats {
-	gamesPlayed: number;
 	gamesWon: number;
 	fastestTime: number;
 	averageTime: number;
-	totalTime: number;
-	sizeTimes: Record<number, { count: number; totalTime: number; fastestTime: number }>;
+	sizeTimes: Record<number, SizeTimes>;
 }
 
-export interface GameResult {
-	size: number;
-	time: number;
-	date: string;
+/** Add a won game to the totals. The server does the same with its results. */
+export function addResult(sizes: SizeTimes[], size: number, time: number): SizeTimes[] {
+	const previous = sizes.find((entry) => entry.size === size);
+	const entry = {
+		size,
+		count: (previous?.count ?? 0) + 1,
+		totalTime: (previous?.totalTime ?? 0) + time,
+		fastestTime: Math.min(previous?.fastestTime ?? Infinity, time)
+	};
+	return [...sizes.filter((other) => other !== previous), entry];
 }
 
-export function getStats(results: GameResult[]): QueensStats {
-	if (!results || results.length === 0) {
-		return {
-			gamesPlayed: 0,
-			gamesWon: 0,
-			fastestTime: 0,
-			averageTime: 0,
-			totalTime: 0,
-			sizeTimes: {}
-		};
-	}
-
-	const sizeTimes: Record<number, { count: number; totalTime: number; fastestTime: number }> = {};
-
-	let fastestTime = Infinity;
-	let totalTime = 0;
-
-	for (const result of results) {
-		totalTime += result.time;
-		fastestTime = Math.min(fastestTime, result.time);
-
-		if (!sizeTimes[result.size]) {
-			sizeTimes[result.size] = {
-				count: 0,
-				totalTime: 0,
-				fastestTime: Infinity
-			};
-		}
-
-		sizeTimes[result.size].count++;
-		sizeTimes[result.size].totalTime += result.time;
-		sizeTimes[result.size].fastestTime = Math.min(sizeTimes[result.size].fastestTime, result.time);
-	}
-
+export function getStats(sizes: SizeTimes[]): QueensStats {
+	const gamesWon = sizes.reduce((sum, { count }) => sum + count, 0);
+	const totalTime = sizes.reduce((sum, entry) => sum + entry.totalTime, 0);
 	return {
-		gamesPlayed: results.length,
-		gamesWon: results.length,
-		fastestTime: fastestTime === Infinity ? 0 : fastestTime,
-		averageTime: totalTime / results.length,
-		totalTime,
-		sizeTimes
+		gamesWon,
+		fastestTime: gamesWon > 0 ? Math.min(...sizes.map(({ fastestTime }) => fastestTime)) : 0,
+		averageTime: gamesWon > 0 ? totalTime / gamesWon : 0,
+		sizeTimes: Object.fromEntries(sizes.map((entry) => [entry.size, entry]))
 	};
 }
 

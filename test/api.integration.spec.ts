@@ -19,8 +19,6 @@ const consent = await import('../src/routes/api/consent/+server');
 const preferences = await import('../src/routes/api/preferences/+server');
 const session = await import('../src/routes/api/session/+server');
 const device = await import('../src/routes/api/device/+server');
-const spelwijze = await import('../src/routes/api/games/spelwijze/+server');
-const queens = await import('../src/routes/api/games/queens/+server');
 
 let client: PGlite;
 
@@ -237,56 +235,5 @@ describe('POST /api/device', () => {
 		const saved = await store.getOrCreateUser(user.id);
 		expect(saved.pointerCoarse).toBeNull();
 		expect(saved.hoverNone).toBeNull();
-	});
-});
-
-describe('/api/games/spelwijze', () => {
-	it('round-trips game state keyed by locale', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		const state = { found: ['kaas'], time: 12 };
-		await spelwijze.POST(
-			makeEvent({ uid: user.id, url: 'http://localhost/?locale=nl-NL', body: state })
-		);
-		const res = await spelwijze.GET(
-			makeEvent({ uid: user.id, url: 'http://localhost/?locale=nl-NL' })
-		);
-		expect(await res.json()).toEqual({ state });
-	});
-
-	it('rejects a null body with 400', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		const res = await spelwijze.POST(makeEvent({ uid: user.id, body: null }));
-		expect(res.status).toBe(400);
-		expect(await res.json()).toEqual({ ok: false });
-	});
-});
-
-describe('/api/games/queens', () => {
-	it('saves a game and reads it back with default meta/leaderboard', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await queens.POST(makeEvent({ uid: user.id, body: { type: 'save', game: 'BOARD-DATA' } }));
-		const res = await queens.GET(makeEvent({ uid: user.id }));
-		expect(await res.json()).toEqual({
-			game: 'BOARD-DATA',
-			meta: { pausedTime: 0, lastCompletionTime: null },
-			leaderboard: []
-		});
-	});
-
-	it('on completion records a timed result and a leaderboard entry', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await queens.POST(
-			makeEvent({ uid: user.id, body: { type: 'complete', game: 'G', size: 8, time: 42 } })
-		);
-		const res = await queens.GET(makeEvent({ uid: user.id }));
-		const body = await res.json();
-		expect(body.leaderboard).toHaveLength(1);
-		expect(body.leaderboard[0]).toMatchObject({ size: 8, time: 42 });
-		expect(body.meta.lastCompletionTime).toBe(42);
-
-		// recordGameResult stored time*1000 ms, scoped by size as locale.
-		const stats = await store.getGameStats(user.id, 'queens', '8');
-		expect(stats.gamesPlayed).toBe(1);
-		expect(stats.bestTimeMs).toBe(42000);
 	});
 });

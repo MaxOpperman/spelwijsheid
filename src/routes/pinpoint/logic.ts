@@ -1,19 +1,36 @@
 import type { Cookies } from '@sveltejs/kit';
+import {
+	clearState,
+	playerTransaction,
+	readState,
+	writeState,
+	type Transaction
+} from '$lib/server/games/store';
+import { PINPOINT_LIFETIME_MS } from '$lib/server/session';
 import { isCorrectGuess } from '$lib/utils';
-import { createInitialSession, generatePuzzle, getLocaleFromCookies } from './puzzle.ts';
+import { generatePuzzle, getLocaleFromCookies } from './puzzle.ts';
 import {
 	clearGenerationState,
-	deleteSession,
+	CLUE_COUNT,
 	getGenerationState,
-	getSession,
+	MAX_GUESS_LENGTH,
+	pinpointSchema,
 	setGenerationState,
-	setSession,
-	updateSession
+	type PinpointState
 } from './game-store.ts';
 
-const generationTokens = new Map<string, number>();
+/** The generation that can store its puzzle, for each visitor. */
+const generationTokens = new Map<string, symbol>();
 
-export function getLoadState(game: ReturnType<typeof getSession>, uid: string) {
+/** Read the game of a visitor. An expired or invalid game is the same as no game. */
+async function readGame(tx: Transaction, uid: string): Promise<PinpointState | null> {
+	const saved = await readState(tx, uid, pinpointSchema);
+	if (saved.status !== 'valid') return null;
+	return saved.state.createdAt < Date.now() - PINPOINT_LIFETIME_MS ? null : saved.state;
+}
+
+export async function getLoadState(uid: string) {
+	const game = await playerTransaction(uid, (tx) => readGame(tx, uid));
 	const generation = getGenerationState(uid);
 	if (!game) {
 		return {
@@ -39,19 +56,33 @@ export function getLoadState(game: ReturnType<typeof getSession>, uid: string) {
 export function startNewGame(cookies: Cookies, uid: string): void {
 	if (getGenerationState(uid) === 'generating') return;
 
-	const token = (generationTokens.get(uid) ?? 0) + 1;
+	const token = Symbol();
 	generationTokens.set(uid, token);
 	setGenerationState(uid, 'generating');
+	const isCurrent = () => generationTokens.get(uid) === token;
 
 	const locale = getLocaleFromCookies(cookies);
 	void generatePuzzle(locale)
-		.then((puzzle) => {
-			if (generationTokens.get(uid) !== token) return;
-			setSession(uid, createInitialSession(puzzle.word, puzzle.clues));
-			clearGenerationState(uid);
+		.then(({ word, clues }) =>
+			playerTransaction(uid, async (tx) => {
+				// The visitor can stop the game or delete the data during the generation.
+				if (!isCurrent()) return;
+				await writeState(tx, uid, pinpointSchema, {
+					word,
+					clues,
+					revealed: 1,
+					solved: false,
+					failed: false,
+					previousGuesses: [],
+					createdAt: Date.now()
+				});
+			})
+		)
+		.then(() => {
+			if (isCurrent()) stopGeneration(uid);
 		})
 		.catch(() => {
-			if (generationTokens.get(uid) === token) setGenerationState(uid, 'failed');
+			if (isCurrent()) setGenerationState(uid, 'failed');
 		});
 }
 
@@ -59,33 +90,42 @@ export async function applyGuess(
 	uid: string,
 	guessInput: FormDataEntryValue | null
 ): Promise<void> {
-	const game = getSession(uid);
-	if (!game || game.solved || game.failed) return;
-
 	const guess = typeof guessInput === 'string' ? guessInput.trim().toLowerCase() : '';
-	if (!guess) return;
+	if (!guess || guess.length > MAX_GUESS_LENGTH) return;
 
-	if (isCorrectGuess(guess, game.word)) {
-		updateSession(uid, { solved: true });
-		return;
-	}
+	await playerTransaction(uid, async (tx) => {
+		const game = await readGame(tx, uid);
+		if (!game || game.solved || game.failed) return;
 
-	const previousGuesses = [...game.previousGuesses, guess];
-	if (game.revealed < 5) {
-		updateSession(uid, { previousGuesses, revealed: game.revealed + 1 });
-	} else {
-		updateSession(uid, { previousGuesses, failed: true });
-	}
+		let change: Partial<PinpointState>;
+		if (isCorrectGuess(guess, game.word)) {
+			change = { solved: true };
+		} else {
+			const previousGuesses = [...game.previousGuesses, guess];
+			change =
+				game.revealed < CLUE_COUNT
+					? { previousGuesses, revealed: game.revealed + 1 }
+					: { previousGuesses, failed: true };
+		}
+		await writeState(tx, uid, pinpointSchema, { ...game, ...change });
+	});
 }
 
-export function endGame(uid: string): void {
-	generationTokens.set(uid, (generationTokens.get(uid) ?? 0) + 1);
-	clearGenerationState(uid);
-	deleteSession(uid);
+export async function endGame(uid: string): Promise<void> {
+	stopGeneration(uid);
+	await playerTransaction(uid, (tx) => clearState(tx, uid, pinpointSchema.game));
 }
 
-/** Delete all data in memory of a visitor. A puzzle in generation is not stored. */
-export function forgetPlayer(uid: string): void {
-	endGame(uid);
+/** Clear the generation data. A puzzle in generation is then not stored. */
+function stopGeneration(uid: string): void {
 	generationTokens.delete(uid);
+	clearGenerationState(uid);
+}
+
+/**
+ * Delete all data in memory of a visitor. The saved game is a row of the user, so
+ * the deletion of the user also deletes the game.
+ */
+export function forgetPlayer(uid: string): void {
+	stopGeneration(uid);
 }

@@ -24,7 +24,8 @@ const lifecycle = await import('../src/lib/server/data-lifecycle');
 const { ANALYTICS_FIELDS, ANALYTICS_RESET, updateAnalytics } =
 	await import('../src/lib/server/analytics-fields');
 const { captureAnalytics } = await import('../src/lib/server/analytics-capture');
-const { DATA_RETENTION_DAYS, INACTIVE_USER_DAYS } = await import('../src/lib/server/session');
+const { DATA_RETENTION_DAYS, INACTIVE_USER_DAYS, PINPOINT_LIFETIME_MS } =
+	await import('../src/lib/server/session');
 const consentRoute = await import('../src/routes/api/consent/+server');
 const deviceRoute = await import('../src/routes/api/device/+server');
 const userRoute = await import('../src/routes/api/user/+server');
@@ -54,6 +55,14 @@ async function readUser(id: string): Promise<User | undefined> {
 
 async function countIdentities(): Promise<number> {
 	return (await db.select().from(identities)).length;
+}
+
+async function saveGame(userId: string, game: string, updatedAt = new Date()): Promise<void> {
+	await db.insert(gameStates).values({ userId, game, state: {}, updatedAt });
+}
+
+async function countGames(userId: string): Promise<number> {
+	return db.$count(gameStates, eq(gameStates.userId, userId));
 }
 
 function analyticsOf(user: User | undefined) {
@@ -247,14 +256,14 @@ describe('retention task', () => {
 	it('deletes only the expired analytics data, and is safe to run again', async () => {
 		const expired = await createFullVisitor({ dataRetentionExpiresAt: daysAgo(1), lastSeen: NOW });
 		const current = await createFullVisitor({ dataRetentionExpiresAt: daysAgo(-1), lastSeen: NOW });
-		await store.setGameState(expired.id, 'wordle', { board: [] });
+		await saveGame(expired.id, 'wordle');
 
 		expect(await lifecycle.applyRetention(NOW)).toEqual({ expired: 1, inactive: 0, identities: 1 });
 
 		const after = await readUser(expired.id);
 		expect(analyticsOf(after)).toEqual(ANALYTICS_RESET);
 		expect(after).toMatchObject({ darkMode: true, currentStreak: 3, longestStreak: 5 });
-		expect(await store.getGameState(expired.id, 'wordle')).toEqual({ board: [] });
+		expect(await countGames(expired.id)).toBe(1);
 		expect(await readUser(current.id)).toEqual(current);
 
 		expect(await lifecycle.applyRetention(NOW)).toEqual({ expired: 0, inactive: 0, identities: 0 });
@@ -283,9 +292,9 @@ describe('retention task', () => {
 		const inactive = await createVisitor(old);
 		const active = await createVisitor(daysAgo(INACTIVE_USER_DAYS - 1));
 		const withState = await createVisitor(old);
-		await store.setGameState(withState, 'queens', {});
+		await saveGame(withState, 'queens');
 		const withResult = await createVisitor(old);
-		await store.recordGameResult({ userId: withResult, game: 'queens', won: true });
+		await db.insert(gameResults).values({ userId: withResult, game: 'queens', won: true });
 		const consented = await createFullVisitor({
 			lastSeen: old,
 			dataRetentionExpiresAt: daysAgo(-DATA_RETENTION_DAYS)
@@ -300,22 +309,38 @@ describe('retention task', () => {
 	});
 });
 
+describe('retention of Pinpoint games', () => {
+	it('deletes the expired games, and then the inactive users that have no other game data', async () => {
+		const now = Date.now();
+		const createVisitor = async (gameAge: number) => {
+			const { id } = await store.getOrCreateUser(undefined);
+			const lastSeen = new Date(now - (INACTIVE_USER_DAYS + 1) * DAY_MS);
+			await db.update(users).set({ lastSeen }).where(eq(users.id, id));
+			await saveGame(id, 'pinpoint', new Date(now - gameAge));
+			return id;
+		};
+		const expired = await createVisitor(PINPOINT_LIFETIME_MS + 1000);
+		const active = await createVisitor(PINPOINT_LIFETIME_MS - 1000);
+		const alsoWordle = await createVisitor(PINPOINT_LIFETIME_MS + 1000);
+		await saveGame(alsoWordle, 'wordle', new Date(now - 90 * DAY_MS));
+
+		expect((await lifecycle.applyRetention(new Date(now))).inactive).toBe(1);
+
+		expect(await readUser(expired)).toBeUndefined();
+		expect(await countGames(active)).toBe(1);
+		expect(await countGames(alsoWordle)).toBe(1);
+	});
+});
+
 describe('DELETE /api/user', () => {
-	it('deletes each row of the visitor, the game in memory, and the cookies', async () => {
+	it('deletes each row of the visitor, the data in memory, and the cookies', async () => {
 		const user = await createFullVisitor();
 		const other = await createFullVisitor();
 		for (const { id } of [user, other]) {
-			await store.setGameState(id, 'wordle', {});
-			await store.recordGameResult({ userId: id, game: 'wordle', won: true });
+			await saveGame(id, 'wordle');
+			await saveGame(id, 'pinpoint');
+			await db.insert(gameResults).values({ userId: id, game: 'wordle', won: true });
 		}
-		pinpoint.setSession(user.id, {
-			word: 'secret',
-			clues: [],
-			revealed: 1,
-			solved: false,
-			failed: false,
-			previousGuesses: []
-		});
 		pinpoint.setGenerationState(user.id, 'failed');
 
 		const { event, deleted } = requestEvent(user.id, user);
@@ -332,7 +357,7 @@ describe('DELETE /api/user', () => {
 		expect(rows).not.toContain(user.identityId);
 		expect(rows).toContain(other.id);
 		expect(rows).toContain(other.identityId);
-		expect(pinpoint.getSession(user.id)).toBeNull();
+		expect(await countGames(other.id)).toBe(2);
 		expect(pinpoint.getGenerationState(user.id)).toBeNull();
 		expect(deleted.sort()).toEqual([
 			'locale',
@@ -348,6 +373,51 @@ describe('DELETE /api/user', () => {
 		await lifecycle.deleteUser(id);
 		await lifecycle.deleteUser(id);
 		expect(await readUser(id)).toBeUndefined();
+	});
+});
+
+describe('migration of saved games', () => {
+	it('removes the second copy of the totals, joins the Queens rows, and keeps the results', async () => {
+		const old = new PGlite();
+		await old.exec(migrationsSql(0, 5));
+		const [first, second] = ['01', '02'].map((n) => `bbbbbbbb-0000-4000-8000-0000000000${n}`);
+		await old.exec(`
+			INSERT INTO users (id) VALUES ('${first}'), ('${second}');
+			INSERT INTO game_states (user_id, game, locale, state) VALUES
+				('${first}', 'wordle', 'en-US-5', '"3-     -"'),
+				('${first}', 'wordle-stats', 'en-US-5', '"{}"'),
+				('${first}', 'wordle-impossible-stats', '5', '{}'),
+				('${first}', 'wordle-impossible-lastrec', '5', '"1-2"'),
+				('${first}', 'queens-leaderboard', '', '[]'),
+				('${first}', 'queens', '', '"board"'),
+				('${first}', 'queens-meta', '', '{"pausedTime": 4, "lastCompletionTime": null}'),
+				('${second}', 'queens', '', '"other"'),
+				('${second}', 'pinpoint', '', '{}');
+			INSERT INTO game_results (user_id, game, locale, won, duration_ms) VALUES
+				('${first}', 'queens', '8', true, 42000),
+				('${first}', 'queens', '8', true, 42000);
+		`);
+
+		await old.exec(migrationsSql(5));
+
+		const states = await old.query(
+			'SELECT user_id, game, state FROM game_states ORDER BY user_id, game;'
+		);
+		expect(states.rows).toEqual([
+			{
+				user_id: first,
+				game: 'queens',
+				state: { game: 'board', meta: { pausedTime: 4, lastCompletionTime: null } }
+			},
+			{ user_id: first, game: 'wordle', state: '3-     -' },
+			{ user_id: second, game: 'pinpoint', state: {} },
+			{ user_id: second, game: 'queens', state: 'other' }
+		]);
+		// Equal results from before the migration stay, and have no guess count.
+		const results = await old.query('SELECT won, duration_ms, guess_count FROM game_results;');
+		const result = { won: true, duration_ms: 42000, guess_count: null };
+		expect(results.rows).toEqual([result, result]);
+		await old.close();
 	});
 });
 

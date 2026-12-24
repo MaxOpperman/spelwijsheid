@@ -1,86 +1,102 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { getGameState, setGameState, clearGameState, recordGameResult } from '$lib/server/user';
-
-interface QueensMeta {
-	pausedTime: number;
-	lastCompletionTime: number | null;
-}
-
-interface LeaderboardEntry {
-	size: number;
-	time: number;
-	date: string;
-}
-
-const DEFAULT_META: QueensMeta = { pausedTime: 0, lastCompletionTime: null };
+import { getTotals, recordResult } from '$lib/server/games/results';
+import { playerTransaction, readState, writeState } from '$lib/server/games/store';
+import {
+	isGameTime,
+	isSamePuzzle,
+	isSolved,
+	parseBoard,
+	queensSchema
+} from '../../../queens/state';
 
 export const GET: RequestHandler = async ({ locals }) => {
-	const [game, meta, leaderboard] = await Promise.all([
-		getGameState<string>(locals.uid, 'queens'),
-		getGameState<QueensMeta>(locals.uid, 'queens-meta'),
-		getGameState<LeaderboardEntry[]>(locals.uid, 'queens-leaderboard')
-	]);
+	const saved = await playerTransaction(locals.uid, (tx) =>
+		readState(tx, locals.uid, queensSchema)
+	);
+	const game = saved.status === 'valid' ? saved.state : null;
+	const totals = await getTotals(locals.uid, 'queens');
 	return json({
-		game: game ?? null,
-		meta: meta ?? DEFAULT_META,
-		leaderboard: leaderboard ?? []
+		game: game && { size: game.size, regions: game.regions, cells: game.cells, moves: game.moves },
+		pausedTime: game?.pausedTime ?? 0,
+		completionTime: game?.completionTime ?? null,
+		sizes: totals.map(({ key, won, totalTimeMs, bestTimeMs }) => ({
+			size: Number(key),
+			count: won,
+			totalTime: totalTimeMs / 1000,
+			fastestTime: (bestTimeMs ?? 0) / 1000
+		}))
 	});
 };
 
+/**
+ * Save or complete a game.
+ *
+ * The browser generates the puzzle and measures the time. Thus, the server can
+ * prove only that the board agrees with the regions from the start of the game,
+ * that it obeys all rules, and that a game has one result. It cannot prove that
+ * the puzzle is random, that a person solved it, or that the time is correct.
+ */
 export const POST: RequestHandler = async ({ locals, request }) => {
-	const body = await request.json().catch(() => ({}));
+	const body = await request.json().catch(() => null);
+	const board = parseBoard(body?.game);
+	const reply = (status: number) => json({ ok: status === 200 }, { status });
+	if (!board) return reply(400);
 
-	switch (body.type) {
-		case 'save': {
-			if (typeof body.game === 'string') {
-				await setGameState(locals.uid, 'queens', body.game);
-			}
-			break;
-		}
-		case 'pause': {
-			const meta = (await getGameState<QueensMeta>(locals.uid, 'queens-meta')) ?? DEFAULT_META;
-			await setGameState(locals.uid, 'queens-meta', {
-				...meta,
-				pausedTime: Number(body.pausedTime) || 0
-			});
-			break;
-		}
-		case 'new': {
-			await clearGameState(locals.uid, 'queens');
-			await setGameState(locals.uid, 'queens-meta', { pausedTime: 0, lastCompletionTime: null });
-			if (typeof body.game === 'string') {
-				await setGameState(locals.uid, 'queens', body.game);
-			}
-			break;
-		}
-		case 'complete': {
-			const size = Number(body.size);
-			const time = Number(body.time);
-			if (!Number.isFinite(size) || size <= 0 || !Number.isFinite(time) || time < 0) {
-				return json({ ok: false }, { status: 400 });
-			}
-			if (typeof body.game === 'string') {
-				await setGameState(locals.uid, 'queens', body.game);
-			}
-			await setGameState(locals.uid, 'queens-meta', {
-				pausedTime: 0,
-				lastCompletionTime: time
-			});
-			const leaderboard =
-				(await getGameState<LeaderboardEntry[]>(locals.uid, 'queens-leaderboard')) ?? [];
-			leaderboard.push({ size, time, date: new Date().toISOString() });
-			await setGameState(locals.uid, 'queens-leaderboard', leaderboard);
-			// Record a timed result for unified average-time analytics.
-			await recordGameResult({
-				userId: locals.uid,
-				game: 'queens',
-				locale: String(size),
-				won: true,
-				durationMs: Math.round(time * 1000)
-			});
-			break;
-		}
-	}
+	const { uid } = locals;
+	const { type, time, pausedTime } = body;
 
-	return json({ ok: true });
+	return playerTransaction(uid, async (tx) => {
+		const saved = await readState(tx, uid, queensSchema);
+		const current = saved.status === 'valid' ? saved.state : null;
+		const isCurrent = current !== null && isSamePuzzle(current, board);
+		const newGame = {
+			...board,
+			id: crypto.randomUUID(),
+			pausedTime: 0,
+			completionTime: null
+		};
+
+		switch (type) {
+			case 'new': {
+				// A request that arrives after the first save must not clear the board.
+				if (!isCurrent) await writeState(tx, uid, queensSchema, newGame);
+				return reply(200);
+			}
+			case 'save': {
+				if (pausedTime !== undefined && !isGameTime(pausedTime)) return reply(400);
+				// A late request or an old tab must not change a completed game, and
+				// must not replace a different active game.
+				const isCompleted = current !== null && current.completionTime !== null;
+				if (current && (isCurrent ? isCompleted : !isCompleted)) return reply(409);
+				const game = isCurrent ? { ...current, ...board } : newGame;
+				await writeState(tx, uid, queensSchema, {
+					...game,
+					pausedTime: pausedTime ?? game.pausedTime
+				});
+				return reply(200);
+			}
+			case 'complete': {
+				if (!isGameTime(time) || time === 0 || !isSolved(board)) return reply(400);
+				if (!isCurrent) return reply(409);
+				// A repeated request does not change the result.
+				if (current.completionTime !== null) return reply(200);
+				await writeState(tx, uid, queensSchema, {
+					...current,
+					...board,
+					pausedTime: 0,
+					completionTime: time
+				});
+				await recordResult(tx, uid, {
+					id: current.id,
+					game: 'queens',
+					key: String(board.size),
+					won: true,
+					durationMs: Math.round(time * 1000)
+				});
+				return reply(200);
+			}
+			default:
+				return reply(400);
+		}
+	});
 };

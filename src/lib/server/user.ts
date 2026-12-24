@@ -1,13 +1,11 @@
-import { eq, and, avg, count, sql, ne, desc, inArray, isNull, or, gte } from 'drizzle-orm';
+import { eq, and, sql, ne, desc, inArray, isNull, or, gte } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { db } from './db';
-import { users, gameStates, gameResults, identities, type User } from './db/schema';
+import { users, identities, type User } from './db/schema';
 import { computeFingerprint, type FingerprintSignals } from './analytics';
 import { updateAnalytics, withConsent } from './analytics-fields';
 import { deleteEmptyIdentities } from './data-lifecycle';
-
-/** Canonical UUID shape, so a tampered cookie never reaches Postgres as a `uuid`. */
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuid } from './uuid';
 
 /**
  * Fetch a user by id, or create a fresh one if it does not exist.
@@ -16,7 +14,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function getOrCreateUser(id: string | undefined): Promise<User> {
 	// Ignore missing or malformed cookie values: querying/inserting a non-UUID
 	// against the `uuid` column would make Postgres throw and 500 the request.
-	const validId = id && UUID_RE.test(id) ? id : undefined;
+	const validId = isUuid(id) ? id : undefined;
 	if (validId) {
 		const existing = await db.select().from(users).where(eq(users.id, validId)).limit(1);
 		if (existing.length > 0) {
@@ -480,137 +478,5 @@ export async function getEffectivePreferences(user: User): Promise<EffectivePref
 		reducedMotion: idn.reducedMotion ?? base.reducedMotion,
 		highContrast: idn.highContrast ?? base.highContrast,
 		soundEnabled: idn.soundEnabled ?? base.soundEnabled
-	};
-}
-
-export async function getGameState<T = unknown>(
-	userId: string,
-	game: string,
-	locale = ''
-): Promise<T | null> {
-	const rows = await db
-		.select()
-		.from(gameStates)
-		.where(
-			and(eq(gameStates.userId, userId), eq(gameStates.game, game), eq(gameStates.locale, locale))
-		)
-		.limit(1);
-	return rows.length > 0 ? (rows[0].state as T) : null;
-}
-
-export async function setGameState(
-	userId: string,
-	game: string,
-	state: unknown,
-	locale = ''
-): Promise<void> {
-	await db
-		.insert(gameStates)
-		.values({ userId, game, locale, state, updatedAt: new Date() })
-		.onConflictDoUpdate({
-			target: [gameStates.userId, gameStates.game, gameStates.locale],
-			set: { state, updatedAt: new Date() }
-		});
-}
-
-export async function clearGameState(userId: string, game: string, locale = ''): Promise<void> {
-	await db
-		.delete(gameStates)
-		.where(
-			and(eq(gameStates.userId, userId), eq(gameStates.game, game), eq(gameStates.locale, locale))
-		);
-}
-
-// ---- Game results / averages --------------------------------------------
-
-export async function recordGameResult(params: {
-	userId: string;
-	game: string;
-	locale?: string;
-	won: boolean;
-	durationMs?: number | null;
-}): Promise<void> {
-	await db.insert(gameResults).values({
-		userId: params.userId,
-		game: params.game,
-		locale: params.locale ?? '',
-		won: params.won,
-		durationMs: params.durationMs ?? null
-	});
-	await updateStreak(params.userId);
-}
-
-/**
- * Maintain the daily play streak. Playing again on the same day is a no-op;
- * playing on the next calendar day extends the streak; any longer gap resets
- * it. `longestStreak` tracks the all-time best.
- */
-async function updateStreak(userId: string): Promise<void> {
-	const rows = await db
-		.select({
-			current: users.currentStreak,
-			longest: users.longestStreak,
-			last: users.lastStreakDate
-		})
-		.from(users)
-		.where(eq(users.id, userId))
-		.limit(1);
-	if (rows.length === 0) return;
-
-	const toDateStr = (d: Date) => d.toISOString().slice(0, 10);
-	const today = new Date();
-	const todayStr = toDateStr(today);
-	const last = rows[0].last; // 'YYYY-MM-DD' or null
-	if (last === todayStr) return; // already counted today
-
-	const yesterdayStr = toDateStr(new Date(today.getTime() - 24 * 60 * 60 * 1000));
-	const current = last === yesterdayStr ? (rows[0].current ?? 0) + 1 : 1;
-	const longest = Math.max(rows[0].longest ?? 0, current);
-	await db
-		.update(users)
-		.set({ currentStreak: current, longestStreak: longest, lastStreakDate: todayStr })
-		.where(eq(users.id, userId));
-}
-
-export interface GameStats {
-	gamesPlayed: number;
-	gamesWon: number;
-	averageTimeMs: number | null;
-	bestTimeMs: number | null;
-}
-
-/**
- * Aggregate stats for a user/game. Average time is computed over won games
- * that recorded a duration.
- */
-export async function getGameStats(
-	userId: string,
-	game: string,
-	locale?: string
-): Promise<GameStats> {
-	const conditions = [eq(gameResults.userId, userId), eq(gameResults.game, game)];
-	if (locale !== undefined) {
-		conditions.push(eq(gameResults.locale, locale));
-	}
-	const rows = await db
-		.select({
-			gamesPlayed: count(),
-			gamesWon: sql<number>`count(*) filter (where ${gameResults.won})`,
-			averageTimeMs: avg(
-				sql`case when ${gameResults.won} then ${gameResults.durationMs} end`
-			).mapWith(Number),
-			bestTimeMs: sql<
-				number | null
-			>`min(${gameResults.durationMs}) filter (where ${gameResults.won})`
-		})
-		.from(gameResults)
-		.where(and(...conditions));
-
-	const r = rows[0];
-	return {
-		gamesPlayed: Number(r?.gamesPlayed ?? 0),
-		gamesWon: Number(r?.gamesWon ?? 0),
-		averageTimeMs: r?.averageTimeMs != null ? Number(r.averageTimeMs) : null,
-		bestTimeMs: r?.bestTimeMs != null ? Number(r.bestTimeMs) : null
 	};
 }

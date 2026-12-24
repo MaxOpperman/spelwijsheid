@@ -1,41 +1,39 @@
 import { getPermittedWords } from '$lib/words.server.ts';
 
+export interface ImpossibleState {
+	id: string;
+	startTime: number;
+	/** The time of the win, or null for an active game */
+	endTime: number | null;
+	guesses: string[];
+	/** The pattern of each guess. The word list cannot give them, because the game selects them. */
+	answers: string[];
+}
+
 export class ImpossibleGame {
+	id: string;
 	guesses: string[];
 	answers: string[];
 	wordList: string[];
 	possibleWords: string[];
 	wordLength: number;
 	startTime: number;
-	endTime?: number;
+	endTime: number | null;
 
 	/**
-	 * Create an impossible game object from the player's cookie, or initialise a new game
+	 * Continue a saved game, or start a new game without a saved state
 	 */
-	constructor(serialized: string | undefined, wordList: string[], wordLength: number = 5) {
+	constructor(saved: ImpossibleState | undefined, wordList: string[], wordLength: number = 5) {
 		this.wordList = wordList;
 		this.wordLength = wordLength;
+		this.id = saved?.id ?? crypto.randomUUID();
+		this.startTime = saved?.startTime ?? Date.now();
+		this.endTime = saved?.endTime ?? null;
+		this.guesses = saved?.guesses ?? [];
+		this.answers = saved?.answers ?? [];
 
-		if (serialized) {
-			const parts = serialized.split('-');
-			const startTimeStr = parts[0];
-			const guessesStr = parts[1];
-			const answersStr = parts[2];
-			const endTimeStr = parts[3];
-
-			this.startTime = parseInt(startTimeStr);
-			this.guesses = guessesStr ? guessesStr.split(' ') : [];
-			this.answers = answersStr ? answersStr.split(' ') : [];
-			this.endTime = endTimeStr ? parseInt(endTimeStr) : undefined;
-
-			// Rebuild possible words from guesses/answers
-			this.possibleWords = this.filterPossibleWords(wordList, this.guesses, this.answers);
-		} else {
-			this.startTime = Date.now();
-			this.guesses = [];
-			this.answers = [];
-			this.possibleWords = [...wordList];
-		}
+		// Rebuild possible words from guesses/answers
+		this.possibleWords = this.filterPossibleWords(wordList, this.guesses, this.answers);
 	}
 
 	/**
@@ -150,22 +148,12 @@ export class ImpossibleGame {
 	}
 
 	/**
-	 * Get the current answer word (one of the remaining possibilities)
+	 * Check if the player can continue or has won. After a change of the word list,
+	 * it is possible that no word agrees with the saved patterns. Then nobody can
+	 * finish the game.
 	 */
-	getCurrentAnswer(): string {
-		if (this.possibleWords.length === 0) {
-			// This should never happen - it indicates a bug in the adversarial algorithm
-			// where all possible words have been eliminated, which breaks the game's consistency
-			const errorMsg =
-				`Critical error: No possible words remaining after ${this.guesses.length} guesses. ` +
-				`Last guess: "${this.guesses[this.guesses.length - 1]}", ` +
-				`Last answer: "${this.answers[this.answers.length - 1]}". ` +
-				`This indicates a bug in chooseAdversarialAnswer or filterPossibleWords.`;
-			console.error(errorMsg);
-			throw new Error(errorMsg);
-		}
-		// Return a random word from remaining possibilities
-		return this.possibleWords[Math.floor(Math.random() * this.possibleWords.length)];
+	isPlayable(): boolean {
+		return this.isWon() || this.possibleWords.length > 0;
 	}
 
 	/**
@@ -188,8 +176,7 @@ export class ImpossibleGame {
 	/**
 	 * Update game state based on a guess. Returns true if valid.
 	 */
-	enter(letters: string[]): boolean {
-		const word = letters.join('');
+	enter(word: string): boolean {
 		const valid = getPermittedWords(this.wordList).has(word);
 
 		if (!valid) return false;
@@ -209,10 +196,10 @@ export class ImpossibleGame {
 	}
 
 	/**
-	 * Serialize game state so it can be set as a cookie
+	 * Get the state to save
 	 */
-	toString(): string {
-		const endTimePart = this.endTime ? `-${this.endTime}` : '';
-		return `${this.startTime}-${this.guesses.join(' ')}-${this.answers.join(' ')}${endTimePart}`;
+	toState(): ImpossibleState {
+		const { id, startTime, endTime, guesses, answers } = this;
+		return { id, startTime, endTime, guesses, answers };
 	}
 }

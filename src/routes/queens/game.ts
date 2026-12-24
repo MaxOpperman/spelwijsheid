@@ -7,6 +7,20 @@ export interface Cell {
 	region: number; // Which colored region this cell belongs to
 }
 
+/** The sizes of the boards that the game generates */
+export const MIN_SIZE = 6;
+export const MAX_SIZE = 12;
+
+/** A board in the format that the browser and the server exchange */
+export interface SavedBoard {
+	size: number;
+	/** The region of each cell, for each row */
+	regions: number[][];
+	/** One text for each row: `0` is an empty cell, `x` is a cross, and `q` is a queen */
+	cells: string[];
+	moves: number;
+}
+
 export interface Puzzle {
 	size: number;
 	board: Cell[][];
@@ -493,77 +507,35 @@ export class QueensGame {
 	}
 
 	/**
-	 * Serialize game state. Each region is one character in base 36, because the boards
-	 * with a size of 11 and 12 have regions above 9.
+	 * Get the board to save
 	 */
-	serialize(): string {
-		const boardState = this.puzzle.board
-			.map((row) =>
-				row
-					.map((cell) => {
-						if (cell.state === 'empty') return '0';
-						if (cell.state === 'cross') return 'x';
-						return 'q';
-					})
-					.join('')
-			)
-			.join(',');
-
-		const regions = this.puzzle.board
-			.map((row) => row.map((cell) => cell.region.toString(36)).join(''))
-			.join(',');
-
-		return `${this.puzzle.size}|${boardState}|${regions}|${this.startTime}|${this.moves}`;
+	serialize(): SavedBoard {
+		const symbols = { empty: '0', cross: 'x', queen: 'q' };
+		const { size, board } = this.puzzle;
+		return {
+			size,
+			regions: board.map((row) => row.map((cell) => cell.region)),
+			cells: board.map((row) => row.map((cell) => symbols[cell.state]).join('')),
+			moves: this.moves
+		};
 	}
 
 	/**
-	 * Deserialize game state
+	 * Create a game from a saved board
 	 */
-	static deserialize(serialized: string): QueensGame {
-		const [sizeStr, boardState, regionsStr, startTimeStr, movesStr] = serialized.split('|');
-		const size = parseInt(sizeStr);
-
-		const boardRows = boardState.split(',');
-		const regionRows = regionsStr.split(',');
-
-		// An old version saved the regions 10 and 11 as two characters. It is not possible to
-		// find the regions of such a board, and a board without all regions has no solution.
-		if (
-			regionRows.some((row) => row.length !== size) ||
-			new Set(regionRows.join('')).size !== size
-		) {
-			throw new Error('The saved regions are not valid');
-		}
-
-		const board: Cell[][] = [];
-		for (let row = 0; row < size; row++) {
-			const rowCells: Cell[] = [];
-			for (let col = 0; col < size; col++) {
-				const stateChar = boardRows[row][col];
-				let state: CellState = 'empty';
-				if (stateChar === 'x') state = 'cross';
-				if (stateChar === 'q') state = 'queen';
-
-				rowCells.push({
-					row,
-					col,
-					state,
-					region: parseInt(regionRows[row][col], 36)
-				});
-			}
-			board.push(rowCells);
-		}
-
-		const puzzle: Puzzle = {
-			size,
-			board,
-			solution: [] // Solution is not stored in serialized form
-		};
-
-		const game = new QueensGame(puzzle);
-		game.startTime = parseInt(startTimeStr);
-		game.moves = parseInt(movesStr);
-
+	static deserialize({ size, regions, cells, moves }: SavedBoard): QueensGame {
+		const states: Record<string, CellState> = { x: 'cross', q: 'queen' };
+		const board = regions.map((regionRow, row) =>
+			regionRow.map((region, col) => ({
+				row,
+				col,
+				state: states[cells[row][col]] ?? 'empty',
+				region
+			}))
+		);
+		// The saved board does not contain the solution.
+		const game = new QueensGame({ size, board, solution: [] });
+		game.moves = moves;
 		return game;
 	}
 }

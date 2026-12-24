@@ -1,12 +1,13 @@
 import { base } from '$app/paths';
 import { derived, get, writable } from 'svelte/store';
-import { generatePuzzle, QueensGame, type Cell } from './game';
-import { getStats, type GameResult } from './stats';
+import { generatePuzzle, MAX_SIZE, MIN_SIZE, QueensGame, type Cell, type SavedBoard } from './game';
+import { addResult, getStats, type SizeTimes } from './stats';
 
 interface QueensLoadState {
-	game: string | null;
-	meta: { pausedTime: number; lastCompletionTime: number | null };
-	leaderboard: GameResult[];
+	game: SavedBoard | null;
+	pausedTime: number;
+	completionTime: number | null;
+	sizes: SizeTimes[];
 }
 
 const API_URL = `${base}/api/games/queens`;
@@ -18,8 +19,8 @@ export function createQueensController() {
 	const elapsedTime = writable(0);
 	const isDragging = writable(false);
 	const pausedTime = writable(0);
-	const leaderboard = writable<GameResult[]>([]);
-	const stats = derived(leaderboard, (results) => getStats(results));
+	const sizeTimes = writable<SizeTimes[]>([]);
+	const stats = derived(sizeTimes, (sizes) => getStats(sizes));
 
 	/** The current mouse press put a cross in the cell below the mouse. */
 	let pressMadeCross = false;
@@ -86,17 +87,9 @@ export function createQueensController() {
 		const time = get(pausedTime) + (Date.now() - currentGame.startTime) / 1000;
 		elapsedTime.set(time);
 		won.set(true);
-		leaderboard.update((results) => [
-			...results,
-			{ size: currentGame.puzzle.size, time, date: new Date().toISOString() }
-		]);
+		sizeTimes.update((sizes) => addResult(sizes, currentGame.puzzle.size, time));
 
-		postQueens({
-			type: 'complete',
-			game: currentGame.serialize(),
-			size: currentGame.puzzle.size,
-			time
-		});
+		postQueens({ type: 'complete', game: currentGame.serialize(), time });
 	}
 
 	function checkWin(): boolean {
@@ -121,21 +114,20 @@ export function createQueensController() {
 			/* offline */
 		}
 
-		leaderboard.set(data?.leaderboard ?? []);
+		sizeTimes.set(data?.sizes ?? []);
 
-		const saved = data?.game ?? null;
-		if (saved) {
+		if (data?.game) {
 			try {
-				const currentGame = QueensGame.deserialize(saved);
+				const currentGame = QueensGame.deserialize(data.game);
 				setCurrentGame(currentGame);
 
 				if (currentGame.isSolved()) {
 					won.set(true);
-					elapsedTime.set(data?.meta.lastCompletionTime ?? 0);
+					elapsedTime.set(data.completionTime ?? 0);
 					stopTimer();
 				} else {
 					won.set(false);
-					pausedTime.set(data?.meta.pausedTime ?? 0);
+					pausedTime.set(data.pausedTime);
 					currentGame.startTime = Date.now();
 					elapsedTime.set(get(pausedTime));
 					startTimer();
@@ -149,7 +141,9 @@ export function createQueensController() {
 		}
 	}
 
-	async function startNewGame(size: number = Math.floor(Math.random() * 7) + 6): Promise<void> {
+	async function startNewGame(
+		size: number = Math.floor(Math.random() * (MAX_SIZE - MIN_SIZE + 1)) + MIN_SIZE
+	): Promise<void> {
 		const puzzle = generatePuzzle(size);
 		const currentGame = new QueensGame(puzzle);
 		won.set(false);
@@ -228,14 +222,10 @@ export function createQueensController() {
 	function dispose(): void {
 		const currentGame = get(game);
 		if (currentGame && !get(won)) {
-			if (saveTimer) {
-				clearSaveTimer();
-				postQueens({ type: 'save', game: currentGame.serialize() }, true);
-			}
-
+			clearSaveTimer();
 			stopTimer();
 			const totalTime = get(pausedTime) + (Date.now() - currentGame.startTime) / 1000;
-			postQueens({ type: 'pause', pausedTime: totalTime }, true);
+			postQueens({ type: 'save', game: currentGame.serialize(), pausedTime: totalTime }, true);
 			return;
 		}
 
@@ -251,7 +241,6 @@ export function createQueensController() {
 		isDragging,
 		pausedTime,
 		stats,
-		leaderboard,
 		load,
 		startNewGame,
 		handleCellClick,

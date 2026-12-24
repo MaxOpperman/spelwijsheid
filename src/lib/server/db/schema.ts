@@ -136,7 +136,8 @@ export const gameStates = pgTable(
 );
 
 /**
- * One row per finished game. Source of truth for average game times and stats.
+ * One row per finished game. The statistics of all games come from this table.
+ * The app uses the id of the game as `id`, so a game can have only one result.
  */
 export const gameResults = pgTable(
 	'game_results',
@@ -149,6 +150,8 @@ export const gameResults = pgTable(
 		locale: text('locale').notNull().default(''),
 		won: boolean('won').notNull(),
 		durationMs: integer('duration_ms'),
+		// Null for games without guesses, and for results from before this column.
+		guessCount: integer('guess_count'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(table) => [index('game_results_user_game_idx').on(table.userId, table.game, table.locale)]
