@@ -1,8 +1,8 @@
 name: Docker Build Check
 
 on:
+  # No branch filter: stacked pull requests do not have main as their base.
   pull_request:
-    branches: ['main']
 
 permissions:
   contents: read

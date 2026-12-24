@@ -4,8 +4,8 @@ name: Tests
 on:
   push:
     branches: ['main']
+  # No branch filter: stacked pull requests do not have main as their base.
   pull_request:
-    branches: ['main']
 
 permissions:
   contents: read
@@ -38,5 +38,70 @@ jobs:
       - name: Run type checking
         run: pnpm run check
 
-      - name: Run tests
-        run: pnpm run test -- --run
+      - name: Run tests with coverage
+        run: pnpm run test:coverage
+
+      - name: Publish coverage summary
+        if: ${{ !cancelled() && hashFiles('coverage/coverage-summary.json') != '' }}
+        run: |
+          {
+            echo '## Test coverage'
+            echo
+            echo '| Metric | Covered | Total | Percent |'
+            echo '| --- | --- | --- | --- |'
+            node -e '
+              const { total } = require("./coverage/coverage-summary.json");
+              for (const key of ["statements", "branches", "functions", "lines"]) {
+                const { covered, total: all, pct } = total[key];
+                console.log(`| ${key} | ${covered} | ${all} | ${pct}% |`);
+              }
+            '
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        name: Install pnpm
+        with:
+          cache: true
+
+      - name: Install dependencies
+        env:
+          HUSKY: 0
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run e2e tests
+        run: pnpm run test:e2e
+
+      - name: Upload e2e report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
