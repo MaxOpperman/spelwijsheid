@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { ImpossibleGame } from './game.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { getWordleWords } from '$lib/words.server.ts';
-import { parseStats, serializeStats, updateStats } from './stats.ts';
+import { parseStats, updateStats } from './stats.ts';
 import { getGameState, setGameState, clearGameState, recordGameResult } from '$lib/server/user';
 import { getWordLength } from '$lib/server/word-games';
 
@@ -39,9 +39,7 @@ export const load = (async ({ cookies, locals }) => {
 	const wordList = wordLists[wordLength];
 	const savedGame = await getGameState<string>(locals.uid, 'wordle-impossible', lengthKey);
 	const game = new ImpossibleGame(savedGame ?? undefined, wordList, wordLength);
-	let stats = parseStats(
-		(await getGameState<string>(locals.uid, 'wordle-impossible-stats', lengthKey)) ?? undefined
-	);
+	let stats = parseStats(await getGameState(locals.uid, 'wordle-impossible-stats', lengthKey));
 
 	// If the game just ended, check if we need to update stats
 	if (game.endTime && game.guesses.length > 0) {
@@ -63,7 +61,7 @@ export const load = (async ({ cookies, locals }) => {
 			const timeMs = game.getElapsedTime();
 			const guessCount = won ? game.guesses.length : undefined;
 			stats = updateStats(stats, won, timeMs, guessCount);
-			await setGameState(locals.uid, 'wordle-impossible-stats', serializeStats(stats), lengthKey);
+			await setGameState(locals.uid, 'wordle-impossible-stats', stats, lengthKey);
 			await setGameState(locals.uid, 'wordle-impossible-lastrec', currentGameId, lengthKey);
 			// Record a timed result row for unified average-time analytics.
 			await recordGameResult({
@@ -94,6 +92,11 @@ export const actions = {
 		const wordList = wordLists[wordLength];
 		const savedGame = await getGameState<string>(locals.uid, 'wordle-impossible', lengthKey);
 		const game = new ImpossibleGame(savedGame ?? undefined, wordList, wordLength);
+
+		// This game has no guess limit. Only a win ends it.
+		if (game.isWon()) {
+			return fail(400, { gameOver: true });
+		}
 
 		const data = await request.formData();
 		const guess = data.getAll('guess') as string[];

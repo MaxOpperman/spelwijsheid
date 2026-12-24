@@ -34,17 +34,15 @@ export function createDefaultStats(): WordleStats {
 }
 
 /**
- * Parse stats from cookie string
+ * Read stats from a saved state. The state can be an object, or a JSON string
+ * from an old row. An invalid state gives the default stats.
  */
-export function parseStats(serialized: string | undefined): WordleStats {
-	if (!serialized) {
-		return createDefaultStats();
-	}
-
+export function parseStats(saved: unknown): WordleStats {
 	try {
-		const parsed = JSON.parse(serialized);
+		const parsed = typeof saved === 'string' ? JSON.parse(saved) : saved;
 		// Validate structure
 		if (
+			parsed &&
 			typeof parsed.currentStreak === 'number' &&
 			typeof parsed.maxStreak === 'number' &&
 			typeof parsed.gamesPlayed === 'number' &&
@@ -67,7 +65,7 @@ export function parseStats(serialized: string | undefined): WordleStats {
  * @param guessCount Number of guesses used (1-6), or undefined if lost
  */
 export function updateStats(stats: WordleStats, won: boolean, guessCount?: number): WordleStats {
-	const newStats = { ...stats };
+	const newStats = { ...stats, guessDistribution: { ...stats.guessDistribution } };
 
 	newStats.gamesPlayed += 1;
 
@@ -82,11 +80,4 @@ export function updateStats(stats: WordleStats, won: boolean, guessCount?: numbe
 	}
 
 	return newStats;
-}
-
-/**
- * Serialize stats to cookie string
- */
-export function serializeStats(stats: WordleStats): string {
-	return JSON.stringify(stats);
 }

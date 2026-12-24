@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft. Priority: P1 for FR-001 and FR-002. P2 for the other requirements. Created: 2026-12-23.
+Partially complete. Updated: 2026-12-24. FR-001 and FR-002 are implemented. FR-003 to FR-012 are open. Priority: P1 for FR-001 and FR-002. P2 for the other requirements. Created: 2026-12-23.
 
 ## Context
 
@@ -10,7 +10,7 @@ Draft. Priority: P1 for FR-001 and FR-002. P2 for the other requirements. Create
 
 ### Evidence
 
-These results come from a local production build on 2026-12-23.
+These results come from a local production build on 2026-12-23, before the changes for FR-001 and FR-002.
 
 - **Wordle statistics do not persist.** After three `restart` actions, the page still showed zero games. `serializeStats()` stores a JSON string. Drizzle parses a JSON-like string again when it reads the column, and thus returns an object. `parseStats()` calls `JSON.parse()` on that object, fails, and returns the default values. Impossible Wordle uses the same pattern.
 - **Players can continue after the last guess.** Wordle accepted eight guesses. After six guesses the page shows the answer, and the player can then enter it. The code records a win in `game_results`, but the statistics record a loss.
@@ -70,3 +70,31 @@ As a player, I can continue an active game after a deployment or a word list upd
 - Two simultaneous completion requests create one result.
 - Tests load each old state format and an invalid state for each game.
 - A test changes the word list during an active game. The answer does not change.
+
+## Validation
+
+Validated on 2026-12-24 for FR-001 and FR-002 only. The integration tests use PGlite. The e2e tests use `node-postgres` with a PGlite server.
+
+| Acceptance criterion                                                             | Result  | Evidence                                                                                                                                   |
+| -------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Two games give the correct totals with a real driver                             | Met     | `test/wordle-actions.integration.spec.ts` plays two games of Wordle and two of Impossible Wordle. These tests failed on the earlier code.  |
+| A seventh Wordle guess gives 400, and the state does not change                  | Met     | The same file sends a guess, a letter, and `backspace` after a lost game and after a won game.                                             |
+| Tests cover `backspace` after completion, a long key, and a key with a separator | Partial | `backspace` after completion has tests. The key checks are part of FR-005.                                                                 |
+| Two simultaneous completion requests create one result                           | Not met | FR-008 is open.                                                                                                                            |
+| Tests load each old state format and an invalid state for each game              | Partial | `test/wordle-stats.spec.ts` does this for the statistics of the two Wordle games. The other states are part of FR-003, FR-004, and FR-011. |
+| A word list change does not change the answer of an active game                  | Not met | FR-006 is open.                                                                                                                            |
+
+### Open Work
+
+- [x] **FR-001**: Store the statistics of Wordle and Impossible Wordle as objects. Old rows with a JSON string stay valid.
+- [x] **FR-002**: Reject a guess or a key after a game ends. For Impossible Wordle, only a win ends the game. A tab that is not up to date then shows the end of the game (`test-e2e/wordle.spec.ts`).
+- [ ] **FR-003**: Add a versioned state schema for each game.
+- [ ] **FR-004**: Return a typed "invalid state" result, and start a new board.
+- [ ] **FR-005**: Accept only `backspace` or one permitted character in the Wordle `update` action.
+- [ ] **FR-006**: Store the Wordle answer, not a word list index.
+- [ ] **FR-007**: Record one result for each game, with one win rule. A restart of an unfinished game still counts as a loss.
+- [ ] **FR-008**: Update the state, statistics, and result row in one transaction.
+- [ ] **FR-009**: Use `game_results` as the source for statistics.
+- [ ] **FR-010**: Verify the submitted Queens board on the server.
+- [ ] **FR-011**: Migrate the existing states.
+- [ ] **FR-012**: Keep active Pinpoint games after a process restart.

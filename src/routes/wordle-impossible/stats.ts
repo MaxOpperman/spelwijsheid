@@ -30,17 +30,15 @@ export function getAverageTime(stats: ImpossibleWordleStats): number | null {
 }
 
 /**
- * Parse stats from cookie string
+ * Read stats from a saved state. The state can be an object, or a JSON string
+ * from an old row. An invalid state gives the default stats.
  */
-export function parseStats(serialized: string | undefined): ImpossibleWordleStats {
-	if (!serialized) {
-		return createDefaultStats();
-	}
-
+export function parseStats(saved: unknown): ImpossibleWordleStats {
 	try {
-		const parsed = JSON.parse(serialized);
+		const parsed = typeof saved === 'string' ? JSON.parse(saved) : saved;
 		// Validate structure
 		if (
+			parsed &&
 			typeof parsed.totalCorrectGuesses === 'number' &&
 			(parsed.bestTime === null || typeof parsed.bestTime === 'number') &&
 			typeof parsed.totalTime === 'number' &&
@@ -91,13 +89,6 @@ export function updateStats(
 	}
 
 	return newStats;
-}
-
-/**
- * Serialize stats to cookie string
- */
-export function serializeStats(stats: ImpossibleWordleStats): string {
-	return JSON.stringify(stats);
 }
 
 /**

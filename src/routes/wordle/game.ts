@@ -1,3 +1,6 @@
+/** The number of guesses that a player has in one game */
+export const MAX_GUESSES = 6;
+
 export class Game {
 	index: number;
 	guesses: string[];
@@ -23,11 +26,25 @@ export class Game {
 			this.answers = answers ? answers.split(' ') : [];
 		} else {
 			this.index = Math.floor(Math.random() * wordList.length);
-			this.guesses = Array(6).fill('');
+			this.guesses = Array(MAX_GUESSES).fill('');
 			this.answers = [];
 		}
 
 		this.answer = wordList[this.index];
+	}
+
+	/**
+	 * Check if the last guess is the answer
+	 */
+	isWon(): boolean {
+		return this.answers.at(-1) === 'x'.repeat(this.wordLength);
+	}
+
+	/**
+	 * Check if the game ended. A game ends after a win or after the last guess.
+	 */
+	isOver(): boolean {
+		return this.isWon() || this.answers.length >= MAX_GUESSES;
 	}
 
 	/**
