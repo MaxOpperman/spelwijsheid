@@ -20,11 +20,26 @@ It writes the following files into `static/` (all excluded from git — see `.gi
 
 The English dictionaries are parsed from the Hunspell `.dic` format (affix data stripped) down to unique lowercase alphabetic words.
 
+### Update the word lists
+
+`wordlist-sources.js` contains a fixed upstream commit and the SHA-256 checksums of each list. If a checksum is incorrect, the script writes no files and the installation stops. A new list can change the games, thus do an update as a separate change:
+
+1. Set the new commit in `wordlist-sources.js`.
+2. Run `pnpm run download:wordlist`. The error message gives the checksum of the downloaded file. Set it in `sha256`.
+3. Run the script again. For an English list, the error message gives the checksum of the converted list. Set it in `outputSha256`. For the Dutch list, use the same value for the two checksums.
+4. Compare the old and new lists before you commit the change.
+
+`WORD_LIST_VERSIONS` gives a short version of each list for cache URLs.
+
 ### OpenTaal Wordlist
 
 The OpenTaal wordlist contains over 400,000 Dutch words and has received the Quality Mark Spelling (Keurmerk Spelling) from the Dutch Language Union (Taalunie). It's licensed under BSD/CC-BY and is free to use with proper attribution.
 
 For more information, visit: https://github.com/OpenTaal/opentaal-wordlist
+
+## audit.js
+
+Fails if a package has a high-severity advisory without a valid exception. See "Dependency audit" in the root `README.md`.
 
 ## download-geoip.js
 
