@@ -4,6 +4,8 @@
 	import { locale } from '$lib/stores/locale';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import Button from '$lib/components/Button.svelte';
+	import Input from '$lib/components/Input.svelte';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
 
 	interface Props {
@@ -317,12 +319,13 @@
 		<section class="input-section">
 			<h2>{$t('wordleSolver.absentLetters')}</h2>
 			<p class="hint">{$t('wordleSolver.absentLettersHint')}</p>
-			<input
-				type="text"
-				bind:value={absentLetters}
-				placeholder={$t('wordleSolver.absentPlaceholder')}
-				class="text-input"
-			/>
+			<div class="absent-letters">
+				<Input
+					ariaLabel={$t('wordleSolver.absentLetters')}
+					bind:value={absentLetters}
+					placeholder={$t('wordleSolver.absentPlaceholder')}
+				/>
+			</div>
 		</section>
 
 		{#if isDutch}
@@ -335,7 +338,7 @@
 		{/if}
 
 		<div class="actions">
-			<button onclick={reset} class="reset-button">{$t('common.reset')}</button>
+			<Button variant="secondary" onclick={reset}>{$t('common.reset')}</Button>
 		</div>
 	</div>
 
@@ -352,9 +355,7 @@
 					<p class="note">
 						{$t('wordleSolver.showing', { shown: maxDisplayedWords, total: possibleWords.length })}
 					</p>
-					<button onclick={showMoreWords} class="show-more-button"
-						>{$t('wordleSolver.showMore')}</button
-					>
+					<Button onclick={showMoreWords}>{$t('wordleSolver.showMore')}</Button>
 				</div>
 			{/if}
 		</section>
@@ -496,16 +497,11 @@
 		filter: brightness(1.1);
 	}
 
-	.text-input {
-		width: 100%;
+	.absent-letters {
 		max-width: 36ch;
-		box-sizing: border-box;
-		padding: 0.75rem;
-		font-size: 1rem;
-		border: 2px solid var(--color-text);
-		border-radius: 4px;
-		background: var(--color-bg-0);
-		color: var(--color-text);
+	}
+
+	.absent-letters :global(input) {
 		text-transform: lowercase;
 	}
 
@@ -515,43 +511,13 @@
 		justify-content: center;
 	}
 
-	.reset-button,
-	.show-more-button {
-		padding: 1rem 2rem;
-		font-size: 1rem;
-		font-weight: 600;
-		border: none;
-		border-radius: 4px;
-		cursor: pointer;
-		transition: all 0.2s;
-	}
-
-	.reset-button {
-		background: var(--color-surface);
-		color: var(--color-text);
-		border: 2px solid var(--color-text);
-	}
-
-	.reset-button:hover {
-		background: var(--color-text);
-		color: var(--color-surface);
+	.show-more-container :global(.button) {
+		margin-top: 0.5rem;
 	}
 
 	.show-more-container {
 		margin-top: 1rem;
 		text-align: center;
-	}
-
-	.show-more-button {
-		background: var(--color-primary);
-		color: var(--color-bg-0);
-		margin-top: 0.5rem;
-	}
-
-	.show-more-button:hover {
-		background: var(--color-accent);
-		transform: translateY(-2px);
-		box-shadow: var(--shadow-menu);
 	}
 
 	.results {

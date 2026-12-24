@@ -4,20 +4,41 @@
 	import Modal from './Modal.svelte';
 	import ProgressBar from './ProgressBar.svelte';
 	import Input from './Input.svelte';
-	export let chars: string[];
-	export let foundWords: string[];
-	export let gameComplete: boolean;
-	export let gamePaused: boolean;
-	export let formattedTime: string;
-	export let totalPossibleWords: number;
-	export let completionPercentage: number;
-	export let wordInput: string;
-	export let score: number;
-	export let onPauseGame: () => void;
-	export let onResumeGame: () => void;
-	export let onResetGame: () => void;
-	export let onSubmitWord: () => void;
-	export let onKeydown: (event: KeyboardEvent) => void;
+	import Button from './Button.svelte';
+
+	interface Props {
+		chars: string[];
+		foundWords: string[];
+		gameComplete: boolean;
+		gamePaused: boolean;
+		formattedTime: string;
+		totalPossibleWords: number;
+		completionPercentage: number;
+		wordInput: string;
+		score: number;
+		onPauseGame: () => void;
+		onResumeGame: () => void;
+		onResetGame: () => void;
+		onSubmitWord: () => void;
+		onKeydown: (event: KeyboardEvent) => void;
+	}
+
+	let {
+		chars,
+		foundWords,
+		gameComplete,
+		gamePaused,
+		formattedTime,
+		totalPossibleWords,
+		completionPercentage,
+		wordInput = $bindable(),
+		score,
+		onPauseGame,
+		onResumeGame,
+		onResetGame,
+		onSubmitWord,
+		onKeydown
+	}: Props = $props();
 </script>
 
 <div class="game">
@@ -64,9 +85,9 @@
 				onkeydown={onKeydown}
 				disabled={gameComplete || gamePaused}
 			/>
-			<button onclick={onSubmitWord} disabled={gameComplete || gamePaused || !wordInput}>
+			<Button onclick={onSubmitWord} disabled={gameComplete || gamePaused || !wordInput}>
 				{$t('spelwijze.addBtn')}
-			</button>
+			</Button>
 		</div>
 	</div>
 
@@ -99,7 +120,7 @@
 			<div>{$t('spelwijze.timeLabel')} {formattedTime}</div>
 			<div>{$t('spelwijze.score', { n: score })}</div>
 		</div>
-		<button class="play-again-button" onclick={onResetGame}>{$t('spelwijze.playAgain')}</button>
+		<Button onclick={onResetGame}>{$t('spelwijze.playAgain')}</Button>
 	</Modal>
 {/if}
 
@@ -186,26 +207,6 @@
 	.word-input :global(.input-field) {
 		flex: 1;
 		max-width: 300px;
-	}
-
-	.word-input button {
-		padding: 0.75rem 1.5rem;
-		background: var(--color-primary);
-		color: var(--color-surface);
-		border: none;
-		border-radius: 8px;
-		cursor: pointer;
-		font-weight: 600;
-		transition: all 0.2s ease;
-	}
-
-	.word-input button:hover:not(:disabled) {
-		background: var(--color-primary-hover);
-	}
-
-	.word-input button:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
 	}
 
 	.found-words {
@@ -313,21 +314,6 @@
 	.final-stats div {
 		margin: 0.5rem 0;
 		font-weight: 600;
-	}
-
-	.play-again-button {
-		padding: 0.75rem 1.5rem;
-		background: var(--color-primary);
-		color: var(--color-surface);
-		border: none;
-		border-radius: 8px;
-		cursor: pointer;
-		font-weight: 600;
-		transition: all 0.2s ease;
-	}
-
-	.play-again-button:hover {
-		background: var(--color-primary-hover);
 	}
 
 	@keyframes highlight {

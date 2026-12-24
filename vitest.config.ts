@@ -1,19 +1,39 @@
+import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'url';
 
 export default defineConfig({
-	resolve: {
-		alias: {
-			$lib: fileURLToPath(new URL('./src/lib', import.meta.url))
-		}
-	},
 	test: {
-		environment: 'node',
-		globals: true,
-		include: ['test/**/*.spec.ts'],
-		// Each integration test file starts a PGlite database. This is slow on a busy computer.
-		hookTimeout: 60_000,
-		testTimeout: 30_000,
+		projects: [
+			{
+				resolve: {
+					alias: {
+						$lib: fileURLToPath(new URL('./src/lib', import.meta.url))
+					}
+				},
+				test: {
+					name: 'node',
+					environment: 'node',
+					globals: true,
+					include: ['test/**/*.spec.ts'],
+					exclude: ['test/components/**'],
+					// Each integration test file starts a PGlite database. This is slow on a busy computer.
+					hookTimeout: 60_000,
+					testTimeout: 30_000
+				}
+			},
+			{
+				plugins: [sveltekit()],
+				// Use the browser build of Svelte, because the tests mount components.
+				resolve: { conditions: ['browser'] },
+				test: {
+					name: 'components',
+					environment: 'jsdom',
+					globals: true,
+					include: ['test/components/**/*.spec.ts']
+				}
+			}
+		],
 		coverage: {
 			provider: 'v8',
 			// Measure all TypeScript logic, also the files that no test imports.
@@ -24,10 +44,10 @@ export default defineConfig({
 			// The thresholds must only increase. The target is 100% (AGENTS.md).
 			// See "Coverage" in README.md before you change them.
 			thresholds: {
-				statements: 53,
-				branches: 58,
-				functions: 46,
-				lines: 55
+				statements: 63,
+				branches: 64,
+				functions: 59,
+				lines: 64
 			}
 		}
 	}
