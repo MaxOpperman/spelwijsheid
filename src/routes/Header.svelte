@@ -6,9 +6,12 @@
 
 	const base = '';
 
-	let gamesOpen = false;
-	let solversOpen = false;
-	let mobileMenuOpen = false;
+	let gamesOpen = $state(false);
+	let solversOpen = $state(false);
+	let mobileMenuOpen = $state(false);
+	let gamesToggle: HTMLButtonElement;
+	let solversToggle: HTMLButtonElement;
+	let mobileMenuToggle: HTMLButtonElement;
 
 	function toggleGames() {
 		gamesOpen = !gamesOpen;
@@ -27,7 +30,25 @@
 		gamesOpen = false;
 		solversOpen = false;
 	}
+
+	/** Escape closes the open submenus first, and then the mobile menu. */
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+
+		if (gamesOpen || solversOpen) {
+			const submenu = document.activeElement?.closest('.has-submenu');
+			const useSolvers = !gamesOpen || (solversOpen && submenu?.contains(solversToggle));
+			gamesOpen = false;
+			solversOpen = false;
+			(useSolvers ? solversToggle : gamesToggle).focus();
+		} else if (mobileMenuOpen) {
+			mobileMenuOpen = false;
+			mobileMenuToggle.focus();
+		}
+	}
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <header>
 	<div class="corner">
@@ -35,6 +56,7 @@
 	</div>
 
 	<button
+		bind:this={mobileMenuToggle}
 		class="mobile-menu-toggle"
 		onclick={toggleMenu}
 		aria-label="Toggle menu"
@@ -56,8 +78,13 @@
 				<a href="{base}/" onclick={closeMenuAndSubmenu}>{$t('nav.home')}</a>
 			</li>
 			<li class="has-submenu" class:submenu-open={gamesOpen}>
-				<button class="submenu-toggle" onclick={toggleGames} aria-expanded={gamesOpen}>
-					{$t('nav.games')} <span class="arrow">▼</span>
+				<button
+					bind:this={gamesToggle}
+					class="submenu-toggle"
+					onclick={toggleGames}
+					aria-expanded={gamesOpen}
+				>
+					{$t('nav.games')} <span class="arrow" aria-hidden="true">▼</span>
 				</button>
 				<ul class="submenu">
 					<li
@@ -93,8 +120,13 @@
 				</ul>
 			</li>
 			<li class="has-submenu" class:submenu-open={solversOpen}>
-				<button class="submenu-toggle" onclick={toggleSolvers} aria-expanded={solversOpen}>
-					{$t('nav.solvers')} <span class="arrow">▼</span>
+				<button
+					bind:this={solversToggle}
+					class="submenu-toggle"
+					onclick={toggleSolvers}
+					aria-expanded={solversOpen}
+				>
+					{$t('nav.solvers')} <span class="arrow" aria-hidden="true">▼</span>
 				</button>
 				<ul class="submenu">
 					<li aria-current={page.url.pathname.startsWith('/wordle-solver') ? 'page' : undefined}>
