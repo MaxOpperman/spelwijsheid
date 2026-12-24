@@ -449,5 +449,9 @@
 		.sort-control {
 			flex-wrap: wrap;
 		}
+
+		.toggle-buttons button {
+			padding-inline: 0.75rem;
+		}
 	}
 </style>

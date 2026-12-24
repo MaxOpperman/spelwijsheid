@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { openPage } from './helpers';
 
 const ROUTES = [
 	'/',
@@ -19,7 +20,6 @@ const ROUTES = [
 	'/pinpoint/how-to-play'
 ];
 
-/** The banner shows only after hydration. When it is gone, all event handlers are active. */
 async function dismissConsent(page: Page) {
 	const banner = page.locator('.consent-banner');
 	await banner.getByRole('button', { name: /essential/i }).click();
@@ -100,13 +100,13 @@ async function openStartedPinpointGame(page: Page) {
 for (const theme of ['light', 'dark'] as const) {
 	test.describe(`Focus indicators in the ${theme} theme`, () => {
 		async function open(page: Page, path: string) {
-			await page.goto(path);
+			await openPage(page, path);
 			await dismissConsent(page);
 			await setTheme(page, theme);
 		}
 
 		test('are visible on the shared controls', async ({ page }) => {
-			await page.goto('/');
+			await openPage(page, '/');
 			await setTheme(page, theme);
 			const banner = page.locator('.consent-banner');
 			await expect(banner).toBeVisible();
@@ -148,7 +148,7 @@ test.describe('Narrow viewport', () => {
 
 	for (const path of ROUTES) {
 		test(`${path} does not overflow horizontally`, async ({ page }) => {
-			await page.goto(path);
+			await openPage(page, path);
 			const banner = page.locator('.consent-banner');
 			for (const name of ['Essential only', 'Accept all']) {
 				await expect(banner.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
@@ -162,7 +162,7 @@ test.describe('Narrow viewport', () => {
 	}
 
 	test('the mobile menu opens, closes, and leaves the focus order', async ({ page }) => {
-		await page.goto('/');
+		await openPage(page, '/');
 		await dismissConsent(page);
 		const toggle = page.getByRole('button', { name: 'Toggle menu' });
 		const about = page.locator('nav a[href="/about"]');
@@ -177,7 +177,7 @@ test.describe('Narrow viewport', () => {
 
 test('Shared controls do not animate when the user prefers reduced motion', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.goto('/');
+	await openPage(page, '/');
 
 	const button = page.locator('.consent-banner').getByRole('button', { name: 'Accept all' });
 	const duration = await button.evaluate((el) =>
