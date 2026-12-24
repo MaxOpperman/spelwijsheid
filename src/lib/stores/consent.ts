@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { postJsonBestEffort } from '$lib/utils/client-sync';
 
 export interface ConsentState {
@@ -13,12 +13,25 @@ const initial: ConsentState = { decided: false, functional: true, analytics: fal
 
 export const consent = writable<ConsentState>(initial);
 
-/** Apply server-provided consent state (from the /api/session bootstrap). */
+/**
+ * Apply server-provided consent state (from the /api/session bootstrap).
+ *
+ * The response can be older than a choice that the visitor made after the page
+ * load. The choice then stays. The app stores the choice again if the server has
+ * a different state, because the response can also start a new session.
+ */
 export function setConsentFromServer(state: {
 	consentDecided: boolean;
 	consentFunctional: boolean;
 	consentAnalytics: boolean;
-}) {
+}): void {
+	const { decided, analytics } = get(consent);
+	if (decided) {
+		if (!state.consentDecided || state.consentAnalytics !== analytics) {
+			void saveConsent(analytics);
+		}
+		return;
+	}
 	consent.set({
 		decided: state.consentDecided,
 		functional: state.consentFunctional,
@@ -26,27 +39,34 @@ export function setConsentFromServer(state: {
 	});
 }
 
-/** Persist a consent decision to the server and update the store. */
-export async function saveConsent(analytics: boolean): Promise<void> {
+/**
+ * Persist a consent decision to the server and update the store. If the server
+ * does not store the decision, the store gets its previous state again and the
+ * result is false.
+ */
+export async function saveConsent(analytics: boolean): Promise<boolean> {
+	const previous = get(consent);
 	const next: ConsentState = { decided: true, functional: true, analytics };
 	consent.set(next);
-	if (!browser) return;
-	await postJsonBestEffort('/api/consent', { functional: true, analytics });
-
-	if (analytics) {
-		reportDevice();
+	if (!(await postJsonBestEffort('/api/consent', { functional: true, analytics }))) {
+		// Keep a newer choice that the visitor made during the request.
+		if (get(consent) === next) consent.set(previous);
+		return false;
 	}
+
+	if (analytics) await reportDevice();
+	return true;
 }
 
 /** Send screen/viewport size to the server (only stored with analytics consent). */
-export function reportDevice(): void {
+export async function reportDevice(): Promise<void> {
 	if (!browser) return;
 	const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
 	const nav = navigator as typeof navigator & {
 		deviceMemory?: number;
 		connection?: { type?: string; effectiveType?: string; downlink?: number };
 	};
-	postJsonBestEffort('/api/device', {
+	await postJsonBestEffort('/api/device', {
 		screenW: window.screen?.width,
 		screenH: window.screen?.height,
 		viewportW: window.innerWidth,
