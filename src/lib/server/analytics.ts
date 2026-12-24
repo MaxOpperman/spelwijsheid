@@ -21,21 +21,34 @@ export interface GeoInfo {
 	registeredCountry: string | null;
 	region: string | null;
 	regionCode: string | null;
-	subregion: string | null;
-	city: string | null;
-	postalCode: string | null;
-	latitude: number | null;
-	longitude: number | null;
-	accuracyRadius: number | null;
-	geoTimezone: string | null;
 }
 
 /** Bump to invalidate all stored fingerprints when the signal set changes. */
 export const FINGERPRINT_VERSION = '2';
 
-// Server-side salt so a stored fingerprint hash is not a portable cross-site
-// identifier. Override in production via the FINGERPRINT_SALT env var.
-const FINGERPRINT_SALT = env.FINGERPRINT_SALT ?? 'spelwijsheid-fp';
+const DEFAULT_SALT = 'spelwijsheid-fp';
+
+/** Values that give no protection, because this repository publishes them. */
+const PUBLIC_SALTS = new Set(['', DEFAULT_SALT, 'change-me']);
+
+let saltWarningLogged = false;
+
+/**
+ * Server-side salt so a stored fingerprint hash is not a portable cross-site
+ * identifier. Returns null in production if `FINGERPRINT_SALT` has no secret value.
+ */
+function getFingerprintSalt(): string | null {
+	const salt = env.FINGERPRINT_SALT ?? '';
+	if (!PUBLIC_SALTS.has(salt.trim())) return salt;
+	if (process.env.NODE_ENV !== 'production') return DEFAULT_SALT;
+	if (!saltWarningLogged) {
+		saltWarningLogged = true;
+		console.warn(
+			'FINGERPRINT_SALT is empty or has a default value. The app does not calculate device fingerprints.'
+		);
+	}
+	return null;
+}
 
 export interface FingerprintSignals {
 	os: string | null;
@@ -66,7 +79,7 @@ function majorVersion(v: string | null): string {
 /**
  * Deterministic, salted fingerprint of stable-ish device signals. Returns null
  * when there is too little signal to be meaningful, so near-empty instances are
- * never coupled together.
+ * never coupled together. Also returns null in production without a secret salt.
  */
 export function computeFingerprint(signals: FingerprintSignals): string | null {
 	const parts = [
@@ -93,7 +106,9 @@ export function computeFingerprint(signals: FingerprintSignals): string | null {
 	// Require a minimum amount of non-empty signal before we trust a match.
 	const nonEmpty = parts.filter((p) => p !== '').length;
 	if (nonEmpty < 3) return null;
-	const material = `${FINGERPRINT_VERSION}|${FINGERPRINT_SALT}|${parts.join('|')}`;
+	const salt = getFingerprintSalt();
+	if (salt === null) return null;
+	const material = `${FINGERPRINT_VERSION}|${salt}|${parts.join('|')}`;
 	return createHash('sha256').update(material).digest('hex');
 }
 
@@ -221,8 +236,10 @@ export async function lookupIsp(ip: string | null): Promise<AsnInfo> {
 }
 
 /**
- * Resolve an approximate location from an IP using an offline MaxMind GeoLite2
+ * Resolve the country and region from an IP using an offline MaxMind GeoLite2
  * database. Returns nulls if the database is unavailable or the IP is private.
+ * The database also contains the city and the coordinates. The app does not use
+ * them, because the consent text permits only the country and the region.
  */
 export async function lookupGeo(ip: string | null): Promise<GeoInfo> {
 	const empty: GeoInfo = {
@@ -232,14 +249,7 @@ export async function lookupGeo(ip: string | null): Promise<GeoInfo> {
 		country: null,
 		registeredCountry: null,
 		region: null,
-		regionCode: null,
-		subregion: null,
-		city: null,
-		postalCode: null,
-		latitude: null,
-		longitude: null,
-		accuracyRadius: null,
-		geoTimezone: null
+		regionCode: null
 	};
 	if (!ip) return empty;
 	const reader = await getGeoReader();
@@ -254,14 +264,7 @@ export async function lookupGeo(ip: string | null): Promise<GeoInfo> {
 			country: result.country?.names?.en ?? null,
 			registeredCountry: result.registered_country?.names?.en ?? null,
 			region: result.subdivisions?.[0]?.names?.en ?? null,
-			regionCode: result.subdivisions?.[0]?.iso_code ?? null,
-			subregion: result.subdivisions?.[1]?.names?.en ?? null,
-			city: result.city?.names?.en ?? null,
-			postalCode: result.postal?.code ?? null,
-			latitude: result.location?.latitude ?? null,
-			longitude: result.location?.longitude ?? null,
-			accuracyRadius: result.location?.accuracy_radius ?? null,
-			geoTimezone: result.location?.time_zone ?? null
+			regionCode: result.subdivisions?.[0]?.iso_code ?? null
 		};
 	} catch {
 		return empty;

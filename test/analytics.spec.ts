@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import type { FingerprintSignals } from '../src/lib/server/analytics';
 
 // analytics.ts imports `$env/dynamic/private`, which is a SvelteKit virtual
@@ -111,14 +111,7 @@ describe('lookupGeo', () => {
 			country: null,
 			registeredCountry: null,
 			region: null,
-			regionCode: null,
-			subregion: null,
-			city: null,
-			postalCode: null,
-			latitude: null,
-			longitude: null,
-			accuracyRadius: null,
-			geoTimezone: null
+			regionCode: null
 		});
 		expect(mockOpen).not.toHaveBeenCalled();
 	});
@@ -133,18 +126,11 @@ describe('lookupGeo', () => {
 			country: null,
 			registeredCountry: null,
 			region: null,
-			regionCode: null,
-			subregion: null,
-			city: null,
-			postalCode: null,
-			latitude: null,
-			longitude: null,
-			accuracyRadius: null,
-			geoTimezone: null
+			regionCode: null
 		});
 	});
 
-	it('maps country, region, city, latitude and longitude from a reader result', async () => {
+	it('maps the country and region from a reader result', async () => {
 		const mockReader = {
 			get: vi.fn().mockReturnValue({
 				country: { names: { en: 'Netherlands' } },
@@ -157,10 +143,7 @@ describe('lookupGeo', () => {
 		const lookupGeo = await freshLookupGeo();
 		expect(await lookupGeo('94.214.0.1')).toMatchObject({
 			country: 'Netherlands',
-			region: 'North Holland',
-			city: 'Amsterdam',
-			latitude: 52.3676,
-			longitude: 4.9041
+			region: 'North Holland'
 		});
 	});
 
@@ -175,18 +158,11 @@ describe('lookupGeo', () => {
 			country: null,
 			registeredCountry: null,
 			region: null,
-			regionCode: null,
-			subregion: null,
-			city: null,
-			postalCode: null,
-			latitude: null,
-			longitude: null,
-			accuracyRadius: null,
-			geoTimezone: null
+			regionCode: null
 		});
 	});
 
-	it('maps all extended geo fields from a full reader result', async () => {
+	it('returns only the country and region data from a full reader result', async () => {
 		const mockReader = {
 			get: vi.fn().mockReturnValue({
 				continent: { names: { en: 'Europe' }, code: 'EU' },
@@ -215,28 +191,8 @@ describe('lookupGeo', () => {
 			country: 'Netherlands',
 			registeredCountry: 'Netherlands',
 			region: 'North Holland',
-			regionCode: 'NH',
-			subregion: 'Amsterdam Area',
-			city: 'Amsterdam',
-			postalCode: '1011',
-			latitude: 52.3676,
-			longitude: 4.9041,
-			accuracyRadius: 20,
-			geoTimezone: 'Europe/Amsterdam'
+			regionCode: 'NH'
 		});
-	});
-
-	it('returns null subregion when there is only one subdivision', async () => {
-		const mockReader = {
-			get: vi.fn().mockReturnValue({
-				subdivisions: [{ names: { en: 'North Holland' }, iso_code: 'NH' }]
-			})
-		};
-		mockOpen.mockResolvedValueOnce(mockReader);
-		const lookupGeo = await freshLookupGeo();
-		const result = await lookupGeo('94.214.0.1');
-		expect(result.region).toBe('North Holland');
-		expect(result.subregion).toBeNull();
 	});
 });
 
@@ -402,5 +358,53 @@ describe('computeFingerprint', () => {
 		const nlHash = computeFingerprint({ ...BASE, languageHeader: 'nl-NL' });
 		const enHash = computeFingerprint({ ...BASE, languageHeader: 'en-US' });
 		expect(nlHash).not.toBe(enHash);
+	});
+});
+
+describe('fingerprint salt', () => {
+	const SIGNALS = { os: 'Windows', browser: 'Chrome', cpuCores: 8 } as FingerprintSignals;
+
+	async function freshAnalytics(salt: string | undefined, nodeEnv: string) {
+		vi.resetModules();
+		vi.stubEnv('NODE_ENV', nodeEnv);
+		vi.doMock('$env/dynamic/private', () => ({ env: { FINGERPRINT_SALT: salt } }));
+		return import('../src/lib/server/analytics');
+	}
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
+	});
+
+	it.each([undefined, '', '  ', 'spelwijsheid-fp', 'change-me'])(
+		'calculates no fingerprint in production with the salt %j, and logs one warning',
+		async (salt) => {
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const analytics = await freshAnalytics(salt, 'production');
+
+			expect(analytics.computeFingerprint(SIGNALS)).toBeNull();
+			expect(analytics.computeFingerprint(SIGNALS)).toBeNull();
+
+			expect(warn).toHaveBeenCalledTimes(1);
+			expect(warn.mock.calls[0][0]).toContain('FINGERPRINT_SALT');
+		}
+	);
+
+	it('uses a secret salt in production without a warning', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const first = (await freshAnalytics('secret-1', 'production')).computeFingerprint(SIGNALS);
+		const second = (await freshAnalytics('secret-2', 'production')).computeFingerprint(SIGNALS);
+
+		expect(first).toMatch(/^[0-9a-f]{64}$/);
+		expect(second).not.toBe(first);
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	it('uses the default salt during development if the value is empty', async () => {
+		const empty = (await freshAnalytics('', 'development')).computeFingerprint(SIGNALS);
+		const absent = (await freshAnalytics(undefined, 'development')).computeFingerprint(SIGNALS);
+
+		expect(empty).toMatch(/^[0-9a-f]{64}$/);
+		expect(empty).toBe(absent);
 	});
 });
