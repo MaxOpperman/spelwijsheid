@@ -5,6 +5,11 @@
 	import { t } from '$lib/i18n';
 	import { locale } from '$lib/stores/locale';
 	import { isPangram } from '$lib/utils';
+	import { onMount } from 'svelte';
+	import { createWordListLoader } from '$lib/stores/wordList';
+	import { removeAccents } from '$lib/word-lists';
+	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
+	import WordListStatus from '$lib/components/WordListStatus.svelte';
 
 	const base = '';
 
@@ -13,6 +18,9 @@
 	}
 
 	let { data }: Props = $props();
+
+	const wordListState = createWordListLoader(() => data.wordListUrls);
+	onMount(() => wordListState.follow(locale));
 
 	const isDutch = $derived($locale === 'nl-NL');
 
@@ -27,7 +35,13 @@
 
 	// Reactive statements to automatically generate words when chars, lowercaseMode, or ignoreAccents change
 	let inputChars = $derived(chars.filter(Boolean));
-	let wordList = $derived(ignoreAccents ? data.wordList : data.wordListWithAccents);
+	let wordListWithAccents = $derived($wordListState.status === 'ready' ? $wordListState.words : []);
+	let wordListWithoutAccents = $derived(
+		$wordListState.status === 'ready'
+			? removeAccents($wordListState.words, $wordListState.locale)
+			: []
+	);
+	let wordList = $derived(ignoreAccents ? wordListWithoutAccents : wordListWithAccents);
 	let results = $derived.by(() => {
 		if (inputChars.length < 1) return [];
 		const raw = generateFilteredWords(wordList, inputChars, lowercaseMode);
@@ -159,20 +173,23 @@
 
 		<div class="sort-control">
 			<span class="sort-label">{$t('spelwijzeSolver.sortBy')}</span>
-			<div class="toggle-buttons">
-				<button type="button" class:active={sortByLength} onclick={() => (sortByLength = true)}>
-					{$t('spelwijzeSolver.sortByLength')}
-				</button>
-				<button type="button" class:active={!sortByLength} onclick={() => (sortByLength = false)}>
-					{$t('spelwijzeSolver.sortAlpha')}
-				</button>
-			</div>
+			<SegmentedControl
+				label={$t('spelwijzeSolver.sortBy')}
+				value={sortByLength ? 'length' : 'alphabet'}
+				options={[
+					{ value: 'length', label: $t('spelwijzeSolver.sortByLength') },
+					{ value: 'alphabet', label: $t('spelwijzeSolver.sortAlpha') }
+				]}
+				onchange={(value) => (sortByLength = value === 'length')}
+			/>
 		</div>
 	</div>
 </fieldset>
 
 <div class="results-section">
-	{#if inputChars.length >= 1}
+	{#if $wordListState.status !== 'ready'}
+		<WordListStatus status={$wordListState.status} onretry={wordListState.retry} />
+	{:else if inputChars.length >= 1}
 		<h2>{$t('spelwijzeSolver.foundWords', { n: results.length })}</h2>
 		{#if results.length > 0}
 			<ul>
@@ -384,44 +401,6 @@
 		font-weight: 500;
 	}
 
-	.toggle-buttons {
-		display: flex;
-		gap: 0;
-		border: 2px solid var(--color-primary-light);
-		border-radius: 8px;
-	}
-
-	.toggle-buttons button {
-		padding: 0.5rem 1.25rem;
-		background-color: var(--color-surface);
-		color: var(--color-text);
-		border: none;
-		cursor: pointer;
-		font-size: 0.95rem;
-		font-weight: 500;
-		transition: all 0.2s ease;
-		border-right: 1px solid var(--color-primary-light);
-	}
-
-	.toggle-buttons button:first-child {
-		border-radius: 6px 0 0 6px;
-	}
-
-	.toggle-buttons button:last-child {
-		border-radius: 0 6px 6px 0;
-		border-right: none;
-	}
-
-	.toggle-buttons button:hover {
-		background-color: var(--color-primary-light);
-	}
-
-	.toggle-buttons button.active {
-		background-color: var(--color-primary);
-		color: var(--color-on-primary);
-		font-weight: 600;
-	}
-
 	.help-link {
 		text-align: center;
 		margin: 1rem 0 2rem 0;
@@ -448,10 +427,6 @@
 
 		.sort-control {
 			flex-wrap: wrap;
-		}
-
-		.toggle-buttons button {
-			padding-inline: 0.75rem;
 		}
 	}
 </style>

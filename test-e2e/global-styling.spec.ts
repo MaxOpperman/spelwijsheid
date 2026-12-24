@@ -132,7 +132,7 @@ for (const theme of ['light', 'dark'] as const) {
 		test('are visible on /spelwijze-solver', async ({ page }) => {
 			await open(page, '/spelwijze-solver');
 			await expectFocusOutline(page, page.locator('.input-grid input').nth(1));
-			await expectFocusOutline(page, page.locator('.toggle-buttons button').first());
+			await expectFocusOutline(page, page.locator('.sort-control button').first());
 		});
 
 		test('are visible on /pinpoint', async ({ page }) => {

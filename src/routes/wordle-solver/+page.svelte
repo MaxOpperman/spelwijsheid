@@ -2,11 +2,14 @@
 	import type { PageData } from './$types';
 	import { t } from '$lib/i18n';
 	import { locale } from '$lib/stores/locale';
-	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Input from '$lib/components/Input.svelte';
 	import SegmentedControl from '$lib/components/SegmentedControl.svelte';
+	import WordListStatus from '$lib/components/WordListStatus.svelte';
+	import { createWordListLoader } from '$lib/stores/wordList';
+	import { selectWordleWords } from '$lib/word-lists';
+	import { findPossibleWords } from './solve';
 
 	interface Props {
 		data: PageData;
@@ -15,29 +18,8 @@
 
 	const isDutch = $derived($locale === 'nl-NL');
 
-	/** Reload page data whenever the locale changes so the correct word list is used */
-	onMount(() => {
-		let initialised = false;
-		const unsubscribe = locale.subscribe(() => {
-			if (!initialised) {
-				initialised = true;
-				return;
-			}
-			invalidateAll();
-		});
-		return unsubscribe;
-	});
-
-	/** Get the appropriate word list for the given word length and digraph setting */
-	function getWordList(length: number, splitIj: boolean): string[] {
-		const lists = {
-			4: splitIj ? data.wordList4WithSplitIj : data.wordList4,
-			5: splitIj ? data.wordList5WithSplitIj : data.wordList5,
-			6: splitIj ? data.wordList6WithSplitIj : data.wordList6,
-			7: splitIj ? data.wordList7WithSplitIj : data.wordList7
-		};
-		return lists[length as keyof typeof lists] || lists[5];
-	}
+	const wordList = createWordListLoader(() => data.wordListUrls);
+	onMount(() => wordList.follow(locale));
 
 	// State for the solver
 	let wordLength = $state(5);
@@ -47,6 +29,11 @@
 	let possibleWords = $state([] as string[]);
 	let allowIjDigraph = $state(true);
 	let maxDisplayedWords = $state(100);
+	let wordsToSearch = $derived(
+		$wordList.status === 'ready'
+			? selectWordleWords($wordList.words, wordLength, !allowIjDigraph)
+			: []
+	);
 
 	// Input refs for focus management
 	let exactInputRefs = $state<HTMLInputElement[]>([]);
@@ -66,7 +53,7 @@
 	// Auto-solve effect
 	$effect(() => {
 		// Track dependencies by reading them into a variable
-		const deps = [exactPositions, wrongPositions, absentLetters, allowIjDigraph, wordLength];
+		const deps = [exactPositions, wrongPositions, absentLetters, allowIjDigraph, wordsToSearch];
 		// Call solve whenever any input changes
 		if (deps) solve();
 	});
@@ -169,64 +156,13 @@
 		}
 	}
 
-	function convertToDigraph(letter: string): string {
-		return allowIjDigraph && letter === 'ij' ? 'ĳ' : letter;
-	}
-
-	function matchesPosition(word: string, index: number, expected: string): boolean {
-		if (allowIjDigraph) {
-			return word[index] === convertToDigraph(expected);
-		}
-		// Split mode: check for 'ij' as consecutive characters
-		if (expected === 'ij') {
-			return word[index] === 'i' && word[index + 1] === 'j';
-		}
-		return word[index] === expected;
-	}
-
 	function solve() {
-		const absent = new Set(absentLetters.toLowerCase().match(/[a-z]/g) || []);
-		const mustInclude = new Set(wrongPositions.flat().map(convertToDigraph));
-
-		// Select the appropriate wordlist based on word length and digraph setting
-		const wordsToSearch = getWordList(wordLength, !allowIjDigraph);
-
-		const mappedWords = wordsToSearch
-			.filter((word: string) => {
-				// Check exact positions
-				for (let i = 0; i < wordLength; i++) {
-					if (exactPositions[i] && !matchesPosition(word, i, exactPositions[i]!)) {
-						return false;
-					}
-				}
-
-				// Check that all required letters are present
-				const cleanWord = allowIjDigraph ? word : word.replace(/-/g, '');
-				if ([...mustInclude].some((letter) => !cleanWord.includes(letter))) {
-					return false;
-				}
-
-				// Check wrong positions (letter must NOT be at this position)
-				for (let i = 0; i < wordLength; i++) {
-					if (wrongPositions[i].some((letter) => matchesPosition(word, i, letter))) {
-						return false;
-					}
-				}
-
-				// Check absent letters
-				for (const letter of absent) {
-					const isRequired = mustInclude.has(letter) || exactPositions.includes(letter);
-					if (!isRequired && cleanWord.includes(letter)) {
-						return false;
-					}
-				}
-
-				return true;
-			})
-			.map((word) => word.replace(/-/g, ''));
-
-		// Deduplicate normalized words to avoid duplicate keys in keyed each blocks
-		possibleWords = Array.from(new Set(mappedWords));
+		possibleWords = findPossibleWords(wordsToSearch, {
+			exactPositions,
+			wrongPositions,
+			absentLetters,
+			allowIjDigraph
+		});
 	}
 
 	function reset() {
@@ -342,7 +278,11 @@
 		</div>
 	</div>
 
-	{#if possibleWords.length > 0}
+	{#if $wordList.status !== 'ready'}
+		<section class="results">
+			<WordListStatus status={$wordList.status} onretry={wordList.retry} />
+		</section>
+	{:else if possibleWords.length > 0}
 		<section class="results">
 			<h2>{$t('wordleSolver.possibleWords', { n: possibleWords.length })}</h2>
 			<div class="words-grid">

@@ -1,30 +1,30 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import GameState from '$lib/components/GameState.svelte';
+	import WordListStatus from '$lib/components/WordListStatus.svelte';
 	import { onMount } from 'svelte';
 	import { locale } from '$lib/stores/locale';
-	import { invalidateAll } from '$app/navigation';
+	import { createWordListLoader } from '$lib/stores/wordList';
+	import { removeAccents } from '$lib/word-lists';
 
 	export let data: PageData;
 
-	/** Reload page data whenever the locale changes so the correct word list and game state are used */
-	onMount(() => {
-		let initialised = false;
-		const unsubscribe = locale.subscribe(() => {
-			if (!initialised) {
-				initialised = true;
-				return;
-			}
-			invalidateAll();
-		});
-		return unsubscribe;
-	});
+	const wordList = createWordListLoader(() => data.wordListUrls);
+
+	onMount(() => wordList.follow(locale));
 </script>
 
 <svelte:head>
 	<title>Spelwijze - Spelwijsheid</title>
 </svelte:head>
 
-{#key data.locale}
-	<GameState wordList={data.wordList} locale={data.locale} />
-{/key}
+{#if $wordList.status === 'ready'}
+	{#key $wordList.locale}
+		<GameState
+			wordList={removeAccents($wordList.words, $wordList.locale)}
+			locale={$wordList.locale}
+		/>
+	{/key}
+{:else}
+	<WordListStatus status={$wordList.status} onretry={wordList.retry} />
+{/if}

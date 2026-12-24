@@ -127,6 +127,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.time': 'Time',
 		'common.selectLanguage': 'Select language',
 		'common.wordLength': 'Word length',
+		'common.retry': 'Try again',
+
+		// Word list download
+		'wordList.loading': 'Downloading the word list...',
+		'wordList.error': 'The word list did not download. Check your connection and try again.',
 
 		// Pinpoint
 		'pinpoint.subtitle': 'Guess the word. A new clue reveals after every wrong answer.',
@@ -410,6 +415,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.time': 'Time',
 		'common.selectLanguage': 'Select language',
 		'common.wordLength': 'Word length',
+		'common.retry': 'Try again',
+
+		// Word list download
+		'wordList.loading': 'Downloading the word list...',
+		'wordList.error': 'The word list did not download. Check your connection and try again.',
 
 		// Pinpoint
 		'pinpoint.subtitle': 'Guess the word. A new clue reveals after every wrong answer.',
@@ -694,6 +704,12 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.time': 'Tijd',
 		'common.selectLanguage': 'Selecteer taal',
 		'common.wordLength': 'Woordlengte',
+		'common.retry': 'Probeer opnieuw',
+
+		// Word list download
+		'wordList.loading': 'De woordenlijst wordt gedownload...',
+		'wordList.error':
+			'De woordenlijst is niet gedownload. Controleer je verbinding en probeer het opnieuw.',
 
 		// Pinpoint
 		'pinpoint.subtitle': 'Raad het woord. Een nieuwe aanwijzing verschijnt na elk fout antwoord.',
