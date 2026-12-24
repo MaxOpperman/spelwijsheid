@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { base } from '$app/paths';
 	import generateFilteredWords, { generateRandomChars, normalizeIjDigraph } from '$lib/solver';
 	import WelcomeScreen from './WelcomeScreen.svelte';
@@ -8,34 +8,54 @@
 	import LoadingState from '$lib/components/LoadingState.svelte';
 	import { t } from '$lib/i18n';
 
-	export let wordList: string[];
-	export let locale: string = 'en-US';
+	interface Props {
+		wordList: string[];
+		locale?: string;
+	}
 
-	const SAVE_URL = `${base}/api/games/spelwijze?locale=${encodeURIComponent(locale)}`;
+	let { wordList, locale = 'en-US' }: Props = $props();
+
+	// The game keeps its first locale. A late save must not go to the game of a new locale.
+	const SAVE_URL = untrack(
+		() => `${base}/api/games/spelwijze?locale=${encodeURIComponent(locale)}`
+	);
 
 	const MAX_CHARS = 10; // 1 mandatory + up to 9 optional (6-10 total range)
 
 	// Game state
-	let chars = Array(MAX_CHARS).fill('');
-	let inputChars: string[] = []; // Declare inputChars as a regular variable
-	let gameStarted = false;
-	let gamePaused = false;
-	let foundWords: string[] = [];
-	let totalPossibleWords: number;
-	let gameComplete = false;
-	let score = 0;
-	let timeStarted: number | null = null;
-	let pausedTime = 0; // Total time paused
+	let chars: string[] = $state.raw(Array(MAX_CHARS).fill(''));
+	let gameStarted = $state(false);
+	let gamePaused = $state(false);
+	let foundWords: string[] = $state.raw([]);
+	let gameComplete = $state(false);
+	let score = $state(0);
+	let timeStarted: number | null = $state(null);
+	let pausedTime = $state(0); // Total time paused
 	let pauseStartTime: number | null = null;
-	let currentTime = Date.now();
+	let currentTime = $state(Date.now());
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let gameId = '';
-	let wordInput = '';
-	let elapsedTime = 0;
-	let formattedTime: string;
-	let completionPercentage: number;
-	let hasSavedGame = false;
-	let isReady = false; // Track if component is ready
+	let wordInput = $state('');
+	let hasSavedGame = $state(false);
+	let isReady = $state(false); // Track if component is ready
+
+	const inputChars = $derived(chars.filter(Boolean));
+	const totalPossibleWords = $derived(
+		inputChars.length >= 1 ? generateFilteredWords(wordList, inputChars, false).length : 0
+	);
+
+	// Calculate elapsed time (excluding paused time)
+	const elapsedTime = $derived(
+		timeStarted ? Math.floor((currentTime - timeStarted - pausedTime) / 1000) : 0
+	);
+	const formattedTime = $derived(
+		`${Math.floor(elapsedTime / 60)}:${(elapsedTime % 60).toString().padStart(2, '0')}`
+	);
+
+	// Calculate completion percentage
+	const completionPercentage = $derived(
+		totalPossibleWords > 0 ? Math.round((foundWords.length / totalPossibleWords) * 100) : 0
+	);
 
 	// Load game state from the server on mount
 	onMount(async () => {
@@ -72,7 +92,7 @@
 	function saveGameToServer() {
 		if (!browser || !gameId) return;
 
-		// Debounce: the reactive auto-save fires every second, so coalesce writes.
+		// Debounce: send changes that follow each other in one write.
 		if (saveTimer) clearTimeout(saveTimer);
 		saveTimer = setTimeout(flushGameToServer, 1000);
 	}
@@ -91,7 +111,7 @@
 			timeStarted,
 			pausedTime,
 			pauseStartTime,
-			elapsedTime: timeStarted ? Math.floor((currentTime - timeStarted - pausedTime) / 1000) : 0
+			elapsedTime
 		};
 
 		fetch(SAVE_URL, {
@@ -134,6 +154,9 @@
 					timeStarted = Date.now() - gameState.elapsedTime * 1000 - pausedTime;
 				}
 			}
+			if (gameStarted && !gameComplete && !gamePaused) startTimer();
+			checkCompletion();
+			saveGameToServer();
 		} catch (e) {
 			console.error('Error loading game from server:', e);
 		}
@@ -194,6 +217,7 @@
 		if (allPossible.includes(word)) {
 			if (!foundWords.includes(word)) {
 				foundWords = [...foundWords, word].sort((a, b) => a.length - b.length);
+				checkCompletion();
 				saveGameToServer();
 			}
 		}
@@ -208,49 +232,20 @@
 		}
 	}
 
+	/** End the game when the player found all the words. */
+	function checkCompletion() {
+		if (gameComplete || foundWords.length === 0 || foundWords.length !== totalPossibleWords) return;
+		gameComplete = true;
+		stopTimer();
+		calculateFinalScore();
+	}
+
 	function calculateFinalScore() {
 		// Score based on: words found + time bonus + completion bonus
 		const wordsBonus = foundWords.length * 10;
 		const timeBonus = Math.max(0, 300 - elapsedTime); // Bonus for completing under 5 minutes
 		const completionBonus = gameComplete ? 100 : 0;
 		score = wordsBonus + timeBonus + completionBonus;
-	}
-
-	// Reactive statements - initialize inputChars first
-	$: {
-		inputChars = chars.filter(Boolean);
-
-		// Calculate total possible words only after inputChars is set
-		if (inputChars && inputChars.length >= 1) {
-			const allPossible = generateFilteredWords(wordList, inputChars, false);
-			totalPossibleWords = allPossible.length;
-		} else {
-			totalPossibleWords = 0;
-		}
-	}
-
-	$: if (gameStarted && !gameComplete && !gamePaused) {
-		startTimer();
-	}
-
-	// Calculate elapsed time (excluding paused time)
-	$: elapsedTime = timeStarted ? Math.floor((currentTime - timeStarted - pausedTime) / 1000) : 0;
-	$: formattedTime = `${Math.floor(elapsedTime / 60)}:${(elapsedTime % 60).toString().padStart(2, '0')}`;
-
-	// Calculate completion percentage
-	$: completionPercentage =
-		totalPossibleWords > 0 ? Math.round((foundWords.length / totalPossibleWords) * 100) : 0;
-
-	// Check if game is complete
-	$: if (foundWords.length > 0 && foundWords.length === totalPossibleWords && !gameComplete) {
-		gameComplete = true;
-		stopTimer();
-		calculateFinalScore();
-	}
-
-	// Save game state periodically and on changes (debounced server write)
-	$: if (browser && gameId) {
-		saveGameToServer();
 	}
 </script>
 
