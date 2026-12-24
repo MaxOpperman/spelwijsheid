@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { eq } from 'drizzle-orm';
-import { users, type User } from '../src/lib/server/db/schema';
+import { identities, users, type Identity, type User } from '../src/lib/server/db/schema';
 import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
 
@@ -213,7 +213,7 @@ describe('cross-instance coupling', () => {
 	};
 
 	/** Create a consented instance with the given signals and couple it. */
-	async function makeInstance(signals: Partial<typeof DESKTOP> = {}) {
+	async function makeInstance(signals: Partial<User> = {}) {
 		const u = await store.getOrCreateUser(undefined);
 		await setConsent(u.id, { functional: true, analytics: true });
 		await patchUser(u.id, { ...DESKTOP, ...signals });
@@ -416,6 +416,119 @@ describe('cross-instance coupling', () => {
 		const after = await store.getOrCreateUser(id);
 		expect(after.fingerprintHash).toBeNull();
 		expect(after.identityId).toBeNull();
+	});
+
+	const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+	const HARDWARE = { cpuCores: 8, cpuArch: 'x86', languageHeader: 'nl-NL,nl;q=0.9' };
+
+	// The two addresses are different, so the score is below the limit without the bonus.
+	it.each([
+		{ minutes: 10, signals: {}, confidence: 'strong' },
+		{ minutes: 60, signals: {}, confidence: 'weak' },
+		{ minutes: 60, signals: { cpuCores: 8 }, confidence: 'strong' },
+		{ minutes: 300, signals: { cpuCores: 8 }, confidence: 'weak' },
+		{ minutes: 300, signals: HARDWARE, confidence: 'strong' },
+		{ minutes: 600, signals: HARDWARE, confidence: 'weak' }
+	])('gives a $confidence match after $minutes minutes (%#)', async (example) => {
+		const { minutes, signals, confidence } = example;
+		const aId = await makeInstance({ ...signals, ip: '198.51.100.1' });
+		await patchUser(aId, { lastActiveAt: minutesAgo(minutes) });
+		const bId = await makeInstance({ ...signals, lastActiveAt: minutesAgo(0) });
+		expect((await store.getOrCreateUser(bId)).matchConfidence).toBe(confidence);
+	});
+
+	it.each([
+		['nl-nl;q=1', 'weak'],
+		['NL-nl,en;q=0.5', 'strong'],
+		['en-US,nl-NL', 'weak'],
+		['', 'strong']
+	])('compares only the first language: %j', async (languageHeader, confidence) => {
+		await makeInstance({ languageHeader: 'nl-NL,nl;q=0.9' });
+		const id = await makeInstance({ languageHeader });
+		expect((await store.getOrCreateUser(id)).matchConfidence).toBe(confidence);
+	});
+
+	it('does not match an instance without signals', async () => {
+		const empty = Object.fromEntries(Object.keys(DESKTOP).map((name) => [name, null]));
+		await makeInstance(empty);
+		const id = await makeInstance(empty);
+		const user = await store.getOrCreateUser(id);
+		expect(user).toMatchObject({ fingerprintHash: null, matchConfidence: null });
+		expect(await countIdentities()).toBe(2);
+	});
+
+	describe('shared preferences', () => {
+		const SHARED = {
+			darkMode: true,
+			locale: 'nl-NL',
+			reducedMotion: true,
+			highContrast: true,
+			soundEnabled: false
+		};
+		const OWN = {
+			darkMode: false,
+			locale: 'en-GB',
+			reducedMotion: false,
+			highContrast: false,
+			soundEnabled: true
+		};
+
+		/** Make a strong match, and then change the shared preferences. */
+		async function matchWith(shared: Partial<Identity>): Promise<User> {
+			await makeInstance();
+			const id = await makeInstance();
+			await patchUser(id, OWN);
+			const { identityId } = await store.getOrCreateUser(id);
+			await db.update(identities).set(shared).where(eq(identities.id, identityId!));
+			return store.getOrCreateUser(id);
+		}
+
+		const NONE = Object.fromEntries(Object.keys(SHARED).map((name) => [name, null]));
+
+		it('replace the own preferences of a strong match', async () => {
+			const user = await matchWith({ ...SHARED, prefsUpdatedAt: new Date() });
+			expect(await store.getEffectivePreferences(user)).toEqual(SHARED);
+			await store.coupleInstance(user.id);
+			expect(await store.getOrCreateUser(user.id)).toMatchObject(SHARED);
+		});
+
+		it('do not replace a preference if they have no value for it', async () => {
+			const user = await matchWith({ ...NONE, prefsUpdatedAt: new Date() });
+			expect(await store.getEffectivePreferences(user)).toEqual(OWN);
+			await store.coupleInstance(user.id);
+			expect(await store.getOrCreateUser(user.id)).toMatchObject(OWN);
+		});
+
+		it('come from the first instance that has a strong match', async () => {
+			const user = await matchWith({ ...NONE, prefsUpdatedAt: null });
+			expect(await store.getEffectivePreferences(user)).toEqual(OWN);
+			await store.coupleInstance(user.id);
+			const [identity] = await db.select().from(identities);
+			expect(identity).toMatchObject({ ...OWN, prefsUpdatedAt: expect.any(Date) });
+		});
+
+		it('do not apply to a weak match or after the end of the identity', async () => {
+			const user = await matchWith({ ...SHARED, prefsUpdatedAt: new Date() });
+			const weak = { ...user, matchConfidence: 'weak' };
+			expect(await store.getEffectivePreferences(weak)).toEqual(OWN);
+			expect(await store.getEffectivePreferences({ ...user, identityId: null })).toEqual(OWN);
+			await db.delete(identities);
+			expect(await store.getEffectivePreferences(user)).toEqual(OWN);
+		});
+
+		it('get each change of a member', async () => {
+			const user = await matchWith({ ...NONE, prefsUpdatedAt: null });
+			await store.updatePreferences(user.id, { ...SHARED, timezone: 'Europe/Paris' });
+			const [identity] = await db.select().from(identities);
+			expect(identity).toMatchObject({ ...SHARED, prefsUpdatedAt: expect.any(Date) });
+		});
+
+		it('do not change if a member changes only its time zone', async () => {
+			const user = await matchWith({ ...NONE, prefsUpdatedAt: null });
+			await store.updatePreferences(user.id, { timezone: 'Europe/Paris' });
+			const [identity] = await db.select().from(identities);
+			expect(identity).toMatchObject({ ...NONE, prefsUpdatedAt: null });
+		});
 	});
 
 	it('unlinks an instance when analytics consent is withdrawn', async () => {
