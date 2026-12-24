@@ -204,11 +204,7 @@ pnpm run test:e2e
 
 `pnpm run test:coverage` measures all TypeScript files in `src/`, also the files that no test imports. The HTML report is in `coverage/index.html`. In CI, the `Tests` workflow shows the totals in the job summary and uploads the report as an artifact.
 
-The command fails if the coverage is below the thresholds in `vitest.config.ts`. The thresholds are the measured values, rounded down to a full percent. The target is 100%, as `AGENTS.md` requires. When you add tests:
-
-1. Run `pnpm run test:coverage` and read the "Coverage summary".
-2. Round each value down to a full percent.
-3. Increase the related threshold in `vitest.config.ts` in the same pull request. Never decrease a threshold.
+The command fails if the coverage of the lines, branches, functions, or statements is below 100%, as `AGENTS.md` requires. The table shows the lines without coverage. Add a test for them, or remove code that cannot run. Do not decrease a threshold, and do not exclude code from the measurement.
 
 The thresholds do not include Svelte markup. Use component and end-to-end tests for markup.
 

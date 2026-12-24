@@ -73,7 +73,7 @@ export interface FingerprintSignals {
 }
 
 function majorVersion(v: string | null): string {
-	return v ? (v.split('.')[0] ?? '') : '';
+	return v ? v.split('.')[0] : '';
 }
 
 /**
@@ -100,7 +100,7 @@ export function computeFingerprint(signals: FingerprintSignals): string | null {
 		signals.pointerCoarse != null ? String(signals.pointerCoarse) : '',
 		signals.hoverNone != null ? String(signals.hoverNone) : '',
 		signals.timezone ?? '',
-		(signals.languageHeader ?? '').split(',')[0]?.trim() ?? '',
+		(signals.languageHeader ?? '').split(',')[0].trim(),
 		signals.colorScheme ?? ''
 	];
 	// Require a minimum amount of non-empty signal before we trust a match.

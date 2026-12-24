@@ -73,6 +73,14 @@ describe('getOrCreateUser', () => {
 		expect(second.createdAt.getTime()).toBe(first.createdAt.getTime());
 	});
 
+	it('creates one user for two simultaneous requests with the same new id', async () => {
+		const id = '22222222-2222-2222-2222-222222222222';
+		const both = await Promise.all([store.getOrCreateUser(id), store.getOrCreateUser(id)]);
+		expect(both.map((user) => user.id)).toEqual([id, id]);
+		expect(both[0]).toEqual(both[1]);
+		expect(await db.select().from(users)).toHaveLength(1);
+	});
+
 	it('treats a malformed (non-UUID) id as missing and generates a fresh one', async () => {
 		const user = await store.getOrCreateUser("not-a-uuid'; DROP TABLE users; --");
 		expect(user.id).toMatch(/^[0-9a-f-]{36}$/);

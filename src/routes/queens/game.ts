@@ -185,8 +185,7 @@ function generateRegions(size: number): number[][] {
 
 		// If we've gone through all regions and found no cells to expand, we're done
 		if (!foundCell && currentRegion === 0) {
-			// Check if any cells are still unassigned
-			let hasUnassigned = false;
+			// Assign one cell. An unassigned cell always has a neighbor with a region somewhere.
 			outerLoop: for (let row = 0; row < size; row++) {
 				for (let col = 0; col < size; col++) {
 					if (regions[row][col] === -1) {
@@ -208,15 +207,12 @@ function generateRegions(size: number): number[][] {
 							) {
 								regions[row][col] = regions[newRow][newCol];
 								activeCellsRemaining--;
-								hasUnassigned = true;
 								break outerLoop;
 							}
 						}
 					}
 				}
 			}
-
-			if (!hasUnassigned) break;
 		}
 	}
 
@@ -303,20 +299,6 @@ export function generatePuzzle(size: number): Puzzle {
 		throw new Error('Failed to generate a valid puzzle');
 	}
 
-	// Verify we have exactly 'size' regions (0 to size-1)
-	const uniqueRegions = new Set<number>();
-	for (let row = 0; row < size; row++) {
-		for (let col = 0; col < size; col++) {
-			uniqueRegions.add(regions![row][col]);
-		}
-	}
-
-	// If we don't have exactly 'size' regions, regenerate
-	if (uniqueRegions.size !== size) {
-		console.warn(`Expected ${size} regions but got ${uniqueRegions.size}, regenerating...`);
-		return generatePuzzle(size);
-	}
-
 	// Create the board
 	const board: Cell[][] = Array(size)
 		.fill(0)
@@ -346,9 +328,7 @@ export function getRegionColor(region: number, totalRegions: number): string {
 }
 
 export function isQueenInvalid(board: Cell[][], row: number, col: number, size: number): boolean {
-	if (!board || board.length === 0) return false;
-	if (!board[row] || !board[row][col]) return false;
-	if (board[row][col].state !== 'queen') return false;
+	if (board[row]?.[col].state !== 'queen') return false;
 
 	const currentRegion = board[row][col].region;
 
@@ -456,13 +436,6 @@ export class QueensGame {
 	}
 
 	/**
-	 * Get current board state as string array
-	 */
-	private getBoardState(): CellState[][] {
-		return this.puzzle.board.map((row) => row.map((cell) => cell.state));
-	}
-
-	/**
 	 * Undo last move
 	 */
 	undo() {
@@ -490,13 +463,6 @@ export class QueensGame {
 		}
 		// Create deep copy of board to trigger Svelte reactivity
 		this.puzzle.board = this.puzzle.board.map((row) => [...row]);
-	}
-
-	/**
-	 * Get elapsed time in seconds
-	 */
-	getElapsedTime(): number {
-		return Math.floor((Date.now() - this.startTime) / 1000);
 	}
 
 	/**

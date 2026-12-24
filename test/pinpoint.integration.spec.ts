@@ -185,6 +185,35 @@ describe('Pinpoint game', () => {
 	});
 
 	it.each([
+		['en-GB', 'English'],
+		['nl-NL', 'Dutch'],
+		['xx-XX', 'English']
+	])('asks for a puzzle in the language of the cookie %s', async (locale, language) => {
+		cookies.set('locale', locale);
+		await startGame();
+		const [, init] = vi.mocked(fetch).mock.calls[0];
+		expect(init!.body).toContain(`clues must be in ${language}`);
+	});
+
+	const contentOf = (puzzle: unknown) =>
+		JSON.stringify({ message: { content: JSON.stringify(puzzle) } });
+
+	it.each([
+		['is empty', '{}'],
+		['has no JSON object', JSON.stringify({ message: { content: 'mushroom' } })],
+		['has too few clues', contentOf({ ...PUZZLE, clues: ['a'] })],
+		['has an empty clue', contentOf({ ...PUZZLE, clues: ['a', 'b', 'c', 'd', ' '] })],
+		['has no word', contentOf({ ...PUZZLE, word: ' ' })],
+		['has a clue with the answer', contentOf({ ...PUZZLE, clues: [...'abcd', 'A (Mushroom)'] })]
+	])('asks the AI service again if its reply %s', async (_name, reply) => {
+		await page.actions.startGame(makeEvent());
+		answerAi(new Response(reply));
+		await vi.waitFor(() => expect(answers).toHaveLength(2));
+		answerAi(aiResponse());
+		await vi.waitFor(async () => expect(await load()).toMatchObject({ started: true }));
+	});
+
+	it.each([
 		['expired', () => patchState({ createdAt: Date.now() - PINPOINT_LIFETIME_MS - 1 })],
 		['invalid', () => patchState({ clues: null })]
 	])('starts again if the saved game is %s', async (_name, change) => {

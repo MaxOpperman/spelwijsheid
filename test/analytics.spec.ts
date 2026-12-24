@@ -23,6 +23,11 @@ describe('parseUserAgent', () => {
 		});
 	});
 
+	it('returns nulls for a user agent that it does not know', () => {
+		const info = parseUserAgent('unknown');
+		expect(info).toMatchObject({ browser: null, browserVersion: null, os: null });
+	});
+
 	it('parses Chrome on Windows', () => {
 		const ua =
 			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -131,6 +136,18 @@ describe('lookupGeo', () => {
 		});
 	});
 
+	it('returns nulls for data that the database does not have, or for an invalid address', async () => {
+		const get = vi.fn().mockReturnValueOnce({ country: {} });
+		get.mockImplementation(() => {
+			throw new Error('invalid address');
+		});
+		mockOpen.mockResolvedValue({ get });
+		const lookupGeo = await freshLookupGeo();
+		const empty = await lookupGeo(null);
+		expect(await lookupGeo('1.2.3.4')).toEqual(empty);
+		expect(await lookupGeo('unknown')).toEqual(empty);
+	});
+
 	it('returns only the country and region data from a full reader result', async () => {
 		const mockReader = {
 			get: vi.fn().mockReturnValue({
@@ -199,6 +216,15 @@ describe('lookupIsp', () => {
 		mockOpen.mockResolvedValueOnce(mockReader);
 		const lookupIsp = await freshLookupIsp();
 		expect(await lookupIsp('127.0.0.1')).toEqual({ isp: null, asn: null });
+	});
+
+	it('returns nulls for an invalid address', async () => {
+		const get = vi.fn(() => {
+			throw new Error('invalid address');
+		});
+		mockOpen.mockResolvedValue({ get });
+		const lookupIsp = await freshLookupIsp();
+		expect(await lookupIsp('unknown')).toEqual({ isp: null, asn: null });
 	});
 
 	it('returns isp name and asn number from reader result', async () => {

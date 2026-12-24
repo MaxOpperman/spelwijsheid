@@ -166,6 +166,30 @@ describe('Queens requests', () => {
 		expect(sent).toMatchObject([{ type: 'save' }, { type: 'complete', time: 3 }]);
 	});
 
+	it('sends no second save if the last save is complete before the last queen', async () => {
+		const [last, ...others] = solve(controller).map((col, row) => [row, col]);
+		for (const [row, col] of others) {
+			clickCell(row, col);
+			clickCell(row, col);
+		}
+		controller.handleCellClick(last[0], last[1], KEYBOARD);
+		await vi.advanceTimersByTimeAsync(500);
+		controller.handleCellClick(last[0], last[1], KEYBOARD);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(sent.map(({ type }) => type)).toEqual(['save', 'complete']);
+	});
+
+	it('ignores input before a game is available', () => {
+		const empty = createQueensController();
+		empty.handleCellMouseDown(0, 0, MOUSE);
+		empty.handleCellClick(0, 0, MOUSE);
+		empty.handleUndo();
+		empty.handleClear();
+		empty.dispose();
+		vi.advanceTimersByTime(1000);
+		expect(sent).toEqual([]);
+	});
+
 	it('sends a request again after the write limit, and keeps the order', async () => {
 		let limited = 2;
 		const bodies: string[] = [];
