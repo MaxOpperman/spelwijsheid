@@ -7,7 +7,7 @@ const dev = process.argv.includes('dev');
 
 /** The hash of the theme script, because it is not a script of SvelteKit. */
 const appHtml = readFileSync(new URL('./src/app.html', import.meta.url), 'utf-8');
-const themeScript = /<script>([\s\S]*?)<\/script>/.exec(appHtml)[1];
+const themeScript = appHtml.split('<script>')[1].split('</script>')[0];
 const themeScriptHash = createHash('sha256').update(themeScript).digest('base64');
 
 /** The hash of the style element that `@neoconfetti/svelte` 2.2.2 adds after a win. */
