@@ -62,7 +62,7 @@
 		pausedTime = 0;
 		pauseStartTime = null;
 		wordInput = '';
-		if (timer) clearInterval(timer);
+		stopTimer();
 		hasSavedGame = true;
 		saveGameToServer();
 	}
@@ -131,7 +131,7 @@
 					currentTime = Date.now();
 				} else {
 					// If game was active when saved, adjust time for elapsed time
-					timeStarted = Date.now() - gameState.elapsedTime * 1000;
+					timeStarted = Date.now() - gameState.elapsedTime * 1000 - pausedTime;
 				}
 			}
 		} catch (e) {
@@ -139,14 +139,19 @@
 		}
 	}
 
-	// Start timer when game begins
+	// Start the timer when the game begins or continues. Also update the current
+	// time: an old value is before the start time, and then the timer is negative.
 	function startTimer() {
-		if (!timeStarted) {
-			timeStarted = Date.now();
-			timer = setInterval(() => {
-				currentTime = Date.now();
-			}, 1000);
-		}
+		currentTime = Date.now();
+		timeStarted ??= currentTime;
+		timer ??= setInterval(() => {
+			currentTime = Date.now();
+		}, 1000);
+	}
+
+	function stopTimer() {
+		clearInterval(timer);
+		timer = undefined;
 	}
 
 	function startGame() {
@@ -163,10 +168,7 @@
 		gamePaused = true;
 		gameStarted = false; // Return to welcome screen when paused
 		pauseStartTime = Date.now();
-		if (timer) {
-			clearInterval(timer);
-			timer = undefined;
-		}
+		stopTimer();
 		saveGameToServer();
 	}
 
@@ -178,10 +180,7 @@
 			pausedTime += Date.now() - pauseStartTime;
 			pauseStartTime = null;
 		}
-		// Restart the timer
-		timer = setInterval(() => {
-			currentTime = Date.now();
-		}, 1000);
+		startTimer();
 		saveGameToServer();
 	}
 
@@ -245,7 +244,7 @@
 	// Check if game is complete
 	$: if (foundWords.length > 0 && foundWords.length === totalPossibleWords && !gameComplete) {
 		gameComplete = true;
-		clearInterval(timer);
+		stopTimer();
 		calculateFinalScore();
 	}
 
