@@ -42,7 +42,7 @@ The app supplies gzip compression. A reverse proxy does not have to do it:
 
 ## Data storage & privacy
 
-Player progress, preferences and statistics are persisted **server-side in PostgreSQL** (via [Drizzle ORM](https://orm.drizzle.team/) + `pg`). Each visitor is identified by a random UUID stored in an `httpOnly` cookie; the session is bootstrapped client-side through `/api/session`.
+Player progress, preferences and statistics are persisted **server-side in PostgreSQL** (via [Drizzle ORM](https://orm.drizzle.team/) + `pg`). Each visitor is identified by a random UUID stored in an `httpOnly` cookie; the session is bootstrapped client-side through `/api/session`. The server adds a user and sets this cookie only when it must store data, for example after the first guess, a preference, or a consent decision. A visitor who only reads pages gets no user, and an unknown path does not add one.
 
 - **Consent-first analytics** — a cookie-consent banner is shown to new visitors. Only functional storage is enabled by default: preferences, game progress, results and play streaks. Optional analytics are stored only after the visitor opts in: visits, referrer, IP address, internet provider, country, region, and browser and device information. The single list of analytics fields is `ANALYTICS_FIELDS` in `src/lib/server/analytics-fields.ts`. Each analytics write checks the consent in its own SQL statement.
 - **Withdrawal and deletion** — on `/about/you`, a visitor can change the consent at any time. Withdrawal deletes all analytics data immediately. A visitor can also delete the user row, game states, results and session.
@@ -50,6 +50,7 @@ Player progress, preferences and statistics are persisted **server-side in Postg
 - **No third parties** — the app hosts its fonts, icons and flags. The browser sends no request to a different host.
 - **Cross-device linking** — with analytics consent, instances (different browsers, devices or cookie resets) that look like the same person are heuristically grouped under a shared identity for analytics and to sync preferences. Matching uses a salted device fingerprint (strong) or the same IP plus matching OS/browser/device type (weak); preferences propagate only on strong matches. Withdrawing analytics consent immediately unlinks the instance. In production, the app does not calculate fingerprints if `FINGERPRINT_SALT` is empty or has a public default value. It then logs one warning.
 - **Geolocation** — IP addresses are resolved to a country and a region using MaxMind's [GeoLite2-City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) database. The database is auto-downloaded at container startup by `scripts/download-geoip.js` when MaxMind credentials are provided; without credentials, location fields simply stay empty. The app does not read or store the city, postal code or coordinates.
+- **Write limits** — to stop abuse, the server counts the write requests of each session and each IP address. These counts are only in the memory of the process. The app does not store or log them, and removes each count when the client has its full limit again. See [Request limits](#request-limits).
 - **Migrations** — the schema lives in `src/lib/server/db/schema.ts`; SQL migrations are generated into `./drizzle` and applied at startup by `scripts/migrate.js`.
 
 ## Svelte
@@ -81,16 +82,24 @@ Copy the example file and adjust the values:
 cp .env.example .env
 ```
 
-| Variable              | Required | Default                               | Description                                                                                                                            |
-| --------------------- | -------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | Yes      | –                                     | PostgreSQL connection string used by the server-side user store.                                                                       |
-| `DATABASE_POOL_MAX`   | No       | `pg` default (10)                     | Optional cap on the connection-pool size. Used by the E2E harness (set to `1`).                                                        |
-| `MAXMIND_ACCOUNT_ID`  | No       | –                                     | MaxMind account ID; enables auto-download of the GeoLite2 database.                                                                    |
-| `MAXMIND_LICENSE_KEY` | No       | –                                     | MaxMind license key. Leave blank to disable geolocation.                                                                               |
-| `GEOIP_DB_PATH`       | No       | `/app/geoip/GeoLite2-City.mmdb`       | Path where the GeoLite2 database is read/written. Set a writable local path for non-Docker runs.                                       |
-| `FINGERPRINT_SALT`    | No       | `spelwijsheid-fp` (not in production) | Secret salt for device fingerprints used to group a person's instances. Without a secret value, production calculates no fingerprints. |
-| `OLLAMA_API_URL`      | No       | `http://localhost:11434`              | Base URL of the Ollama API (used by AI-powered games).                                                                                 |
-| `OLLAMA_MODEL`        | No       | `gpt-oss`                             | Ollama model used for generation.                                                                                                      |
+| Variable                  | Required       | Default                                   | Description                                                                                                                            |
+| ------------------------- | -------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`            | Yes            | –                                         | PostgreSQL connection string used by the server-side user store.                                                                       |
+| `DATABASE_POOL_MAX`       | No             | `pg` default (10)                         | Optional cap on the connection-pool size. Used by the E2E harness (set to `1`).                                                        |
+| `MAXMIND_ACCOUNT_ID`      | No             | –                                         | MaxMind account ID; enables auto-download of the GeoLite2 database.                                                                    |
+| `MAXMIND_LICENSE_KEY`     | No             | –                                         | MaxMind license key. Leave blank to disable geolocation.                                                                               |
+| `GEOIP_DB_PATH`           | No             | `/app/geoip/GeoLite2-City.mmdb`           | Path where the GeoLite2 database is read/written. Set a writable local path for non-Docker runs.                                       |
+| `FINGERPRINT_SALT`        | No             | `spelwijsheid-fp` (not in production)     | Secret salt for device fingerprints used to group a person's instances. Without a secret value, production calculates no fingerprints. |
+| `OLLAMA_API_URL`          | No             | `http://localhost:11434`                  | Base URL of the Ollama API (used by AI-powered games).                                                                                 |
+| `OLLAMA_MODEL`            | No             | `gpt-oss`                                 | Ollama model used for generation.                                                                                                      |
+| `PINPOINT_MAX_CONCURRENT` | No             | `2`                                       | The maximum number of Pinpoint generations at the same time, for all visitors.                                                         |
+| `PINPOINT_MAX_QUEUE`      | No             | `10`                                      | The maximum number of Pinpoint generations that wait. Above it, the visitor sees a message.                                            |
+| `ORIGIN`                  | In production  | `http://localhost:<HOST_PORT>` in Compose | The public address in the browser, for example `https://example.com`. SvelteKit rejects a form from a different origin with HTTP 403.  |
+| `BODY_SIZE_LIMIT`         | No             | `64K` in Compose                          | The maximum size of a request body. The suffixes `K` and `M` are permitted. Smaller limits apply to each route.                        |
+| `ADDRESS_HEADER`          | Behind a proxy | –                                         | The header with the client IP address. See [Reverse proxy](#reverse-proxy).                                                            |
+| `XFF_DEPTH`               | Behind a proxy | `1`                                       | The number of trusted proxies that add an address to `X-Forwarded-For`.                                                                |
+
+The production server reads the last four variables. `pnpm dev` ignores them.
 
 ### 3. Start a PostgreSQL database
 
@@ -216,6 +225,8 @@ Set these variables to use different ports, for example when two checkouts run t
 | `E2E_APP_PORT` | `4173`  | Port of the app server.    |
 | `E2E_DB_PORT`  | `5433`  | Port of the test database. |
 
+The suite uses two servers. The development server uses these ports. The production build has its own database, and uses these ports plus 1000. The `production` project runs `production.spec.ts` and `csp.spec.ts` with that build.
+
 Additional quality checks:
 
 ```bash
@@ -243,13 +254,13 @@ After the last day, the check fails, and thus also prevents deployment. Update t
 
 ### Docker Compose (Local)
 
-The application runs on port 3000 by default. You can customize the host port in `docker-compose.yml` if needed.
+The application runs on port 3000 by default. Set `HOST_PORT` to use a different port.
 
 ```bash
 docker-compose up -d
 ```
 
-The app will be available at `http://localhost:3000`
+The app will be available at `http://localhost:3000`. Use this address, because the forms accept only the address in `ORIGIN`. If you open the app at a different address, for example `http://127.0.0.1:3000` or the address of your computer on the network, set `ORIGIN` to that address. Also set `ORIGIN` if `HOST_PORT` contains an IP address.
 
 The compose stack also starts a `postgres:17-alpine` database (with a persistent `db-data` volume). On startup the app container automatically applies pending migrations and, when `MAXMIND_ACCOUNT_ID` / `MAXMIND_LICENSE_KEY` are provided, downloads the GeoLite2 database into the `geoip-data` volume before serving traffic.
 
@@ -262,9 +273,40 @@ The Compose file has a published default database password. Use it only on your 
 The Node process of the app runs the retention task when the production server starts, and then every 12 hours. It needs no cron job, extra container or variable. Each run writes one line with the number of deleted records to the log, for example `Retention task: 2 expired, 5 inactive, 1 empty identities.`
 
 - The task is in `src/lib/server/data-lifecycle.ts`. `init` in `src/hooks.server.ts` starts it.
-- It does not start during the build, the unit tests, `pnpm dev` or the e2e tests. `pnpm preview` and `node build/index.js` start it.
+- It does not start during the build, the unit tests, `pnpm dev` or the e2e tests. `pnpm preview` and `node scripts/server.js` start it.
 - Each step selects only the rows that break a rule, so it is safe to run it many times or in more than one process.
 - If a run fails, the app writes an error to the log and tries again at the next interval.
+
+### Reverse proxy
+
+By default, the server uses the address of the network connection as the client IP address, and ignores forwarded headers. A client can write any value in such a header.
+
+Behind a reverse proxy, that address is the address of the proxy. Set these variables:
+
+- `ADDRESS_HEADER`: the header that your proxy sets, for example `x-forwarded-for`.
+- `XFF_DEPTH`: the number of trusted proxies between the visitor and the app. The server counts from the right, because a client can add values on the left.
+
+Set `ADDRESS_HEADER` only if visitors cannot reach the app without the proxy. If they can, they can choose their address.
+
+If the server gets a forwarded header but `ADDRESS_HEADER` is empty, it writes one warning to the log. All visitors then share the limits for one address, and the app stores no IP address in the analytics data. If the header is set but a request does not contain it, all such requests also share one limit.
+
+### Request limits
+
+The server replies with HTTP 429 and `Retry-After` to a write request above a limit. The values are in `src/lib/server/rate-limit.ts`:
+
+| Client                          | At the same time | Continuously   |
+| ------------------------------- | ---------------- | -------------- |
+| Session                         | 100              | 5 each second  |
+| IP address (IPv6: a /64 prefix) | 1000             | 50 each second |
+| IP address, without a user      | 200              | 1 each second  |
+
+The limits are in the memory of the process. They are correct for one app instance, which is the number in `docker-compose.yml`. More instances need a shared store.
+
+### Security headers
+
+`scripts/server.js` starts the production build. It adds the headers in `scripts/security-headers.js` to each response, also to static and prerendered files. `node build/index.js` does not do that.
+
+`svelte.config.js` defines the Content Security Policy. It permits only the scripts of the app, with a nonce or a hash. Inline `style` attributes are permitted (`style-src-attr`), because the components use them for values such as the board size. They cannot start a script. Style elements need a nonce or a hash. If you update `@neoconfetti/svelte` and its style changes, `test-e2e/csp.spec.ts` fails: change the hash in `svelte.config.js`.
 
 ### Self-Hosted with GitHub Actions
 
@@ -275,6 +317,12 @@ A push to `main` starts the deploy workflow. The workflow does these steps for t
 1. It runs the style, type, unit, audit, and e2e checks. If one fails, it stops.
 2. It builds the image and publishes it with the commit hash as the tag.
 3. It deploys that image, and waits until the health check passes.
+
+#### Public address
+
+The deploy command stops if the `ORIGIN` secret is empty or is not valid. The running application does not change. Set it to the address that visitors see in the browser: the protocol, the host name, and the port if it is not the default. Do not add a path or a `/` at the end.
+
+These secrets are optional: `BODY_SIZE_LIMIT`, `ADDRESS_HEADER`, `XFF_DEPTH`, `PINPOINT_MAX_CONCURRENT`, and `PINPOINT_MAX_QUEUE`. If the app is behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH`. See [Reverse proxy](#reverse-proxy).
 
 #### Database password
 
@@ -325,6 +373,8 @@ Configure the connection via environment variables (copy `.env.example` to `.env
 | ---------------- | ------------------------ | -------------------------------- |
 | `OLLAMA_API_URL` | `http://localhost:11434` | Base URL of the Ollama API       |
 | `OLLAMA_MODEL`   | `gpt-oss`                | Model name to use for generation |
+
+The app limits the number of generations with `PINPOINT_MAX_CONCURRENT` and `PINPOINT_MAX_QUEUE`, because one generation can use the AI service for some minutes.
 
 **Session security** — the server stores the generated puzzle in the table `game_states`, so an active game continues after a restart of the server. The browser gets the answer only after the end of the game. A game expires after 24 hours, and the retention task deletes it. The progress of a generation is only in memory: after a restart, the player must start the generation again. See `src/routes/pinpoint/game-store.ts`.
 
