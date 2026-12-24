@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import GameState from '$lib/components/GameState.svelte';
+import GameState from '../../src/routes/spelwijze/GameState.svelte';
 
 const NOW = 1_790_000_000_000;
 /** The letters give the words "aren", "nest", "rest", "star", and "taster" (5 in total). */

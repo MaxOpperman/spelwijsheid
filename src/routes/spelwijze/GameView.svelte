@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { t } from '$lib/i18n';
 	import { isPangram } from '$lib/utils';
-	import Modal from './Modal.svelte';
-	import ProgressBar from './ProgressBar.svelte';
-	import Input from './Input.svelte';
-	import Button from './Button.svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import ProgressBar from '$lib/components/ProgressBar.svelte';
+	import Input from '$lib/components/Input.svelte';
+	import Button from '$lib/components/Button.svelte';
 
 	interface Props {
 		chars: string[];

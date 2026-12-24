@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import GameState from '$lib/components/GameState.svelte';
+import GameState from '../../src/routes/spelwijze/GameState.svelte';
 
 const WORDS = ['aren', 'nest', 'rest', 'star', 'taster'];
 const SAVED = {

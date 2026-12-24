@@ -1,7 +1,7 @@
 <script lang="ts">
 	const base = '';
 	import { t } from '$lib/i18n';
-	import LoadingState from './LoadingState.svelte';
+	import LoadingState from '$lib/components/LoadingState.svelte';
 
 	export let inputChars: string[];
 	export let totalPossibleWords: number;
