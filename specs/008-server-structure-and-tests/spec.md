@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft. Priority: P2. Created: 2026-12-23.
+Partially complete. Priority: P2. Created: 2026-12-23. Updated: 2026-12-24. FR-002, FR-003, and FR-012 are implemented. See "Open Work" for the rest.
 
 ## Context
 
@@ -58,7 +58,7 @@ As a maintainer, I know that a failed e2e test shows a real defect.
 
 ## Open Questions
 
-- [NEEDS CLARIFICATION: Does the 100% rule include Svelte markup and configuration files?] Recommendation: apply it to TypeScript logic, and use component and e2e tests for markup.
+- Does the 100% rule include Svelte markup and configuration files? Decision (2026-12-24): the recommendation is adopted. The rule applies to TypeScript logic in `src/`. Component and e2e tests cover markup. The maintainer confirms this decision in the pull request review.
 
 ## Non-Goals
 
@@ -73,3 +73,32 @@ As a maintainer, I know that a failed e2e test shows a real defect.
 - The Wordle routes import the same grid, keyboard, and server helper.
 - The e2e suite passes 20 consecutive times in CI conditions without a retry.
 - Existing unit, integration, and e2e tests pass after each step.
+
+## Validation
+
+Validated on 2026-12-24 for FR-002, FR-003, and FR-012.
+
+| Acceptance criterion                                         | Result      | Evidence                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test:coverage` runs in CI and obeys the threshold      | Partial     | The command passes locally with 36.38% statements, 44.29% branches, 33.58% functions, and 36.34% lines. A test with a threshold above the measured value failed with exit code 1. The `Tests` workflow runs the command. The workflow run on GitHub is not verified, because the branch was not pushed. |
+| Each server module has one responsibility                    | Not met     | FR-004 is open.                                                                                                                                                                                                                                                                                         |
+| The Wordle routes import the same grid, keyboard, and helper | Not met     | FR-006 and FR-007 are open.                                                                                                                                                                                                                                                                             |
+| The e2e suite passes 20 consecutive times in CI conditions   | Met locally | 20 of 20 consecutive runs passed with `CI=1`, an empty Vite cache, and no retry. The run on a GitHub runner is not verified.                                                                                                                                                                            |
+| Existing tests pass after each step                          | Met         | `pnpm check`, `pnpm check:style`, all 209 unit and integration tests, and all 15 e2e tests pass after this step.                                                                                                                                                                                        |
+
+### Findings
+
+1. The banner choice and the theme can be lost if the visitor clicks before the `/api/session` response arrives. The layout then applies the older server state. The e2e tests wait for the response, so they do not show this defect. This finding comes from a code review and was not reproduced.
+2. The unstable e2e tests had two causes in this repository. First, the tests clicked before hydration, or created the response waiter too late. Second, the Queens puzzle generation blocked the browser: a 12-size board needed more than 60 seconds in one measurement. The search in `queens/game.ts` is corrected and finds the same solutions. In a sample of 300 boards of size 12, the longest time was 0.9 seconds.
+3. A missing font on a development computer also makes "can navigate to the About page" fail, because the text has no height. This is not a defect of the app.
+
+### Open Work
+
+- [x] **FR-002**: Add the coverage provider, the `test:coverage` script, and the CI job summary and artifact.
+- [x] **FR-003**: Add thresholds at the measured values. `README.md` explains how to increase them.
+- [ ] **FR-003**: Increase the thresholds in steps until they are 100%.
+- [x] **FR-012**: Add the `data-app-ready` signal, create response waiters before the action, and add the e2e job.
+- [ ] **FR-002 and FR-012**: Make sure that the two jobs pass on GitHub.
+- [ ] **Finding 1**: Prevent that a late session response replaces a choice of the visitor.
+- [ ] **FR-001 and FR-004 to FR-011**: Do the refactors with characterization tests.
+- [ ] **FR-013**: Add component tests for the keyboard and focus behavior.
