@@ -27,6 +27,8 @@ const { getEffectivePreferences, updatePreferences } =
 	await import('../src/lib/server/preferences');
 const { recordVisit, updateAnalytics } = await import('../src/lib/server/analytics-fields');
 
+const { LAST_SEEN_INTERVAL_MS } = await import('../src/lib/server/session');
+
 let client: PGlite;
 let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
 
@@ -119,12 +121,22 @@ describe('user preferences', () => {
 		expect(again.screenW).toBe(1920);
 	});
 
-	it('advances lastSeen on touchLastSeen', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await new Promise((r) => setTimeout(r, 5));
-		await store.touchLastSeen(user.id);
-		const again = await store.getOrCreateUser(user.id);
-		expect(again.lastSeen.getTime()).toBeGreaterThanOrEqual(user.lastSeen.getTime());
+	it('advances lastSeen one time in each interval', async () => {
+		const { id } = await store.getOrCreateUser(undefined);
+		const start = Date.now();
+		const seenAfter = async (user: User, ms: number) => {
+			await store.touchLastSeen(user, new Date(start + ms));
+			return (await store.findUser(id))!;
+		};
+		await patchUser(id, { lastSeen: new Date(start) });
+		const user = (await store.findUser(id))!;
+
+		expect((await seenAfter(user, LAST_SEEN_INTERVAL_MS - 1)).lastSeen).toEqual(new Date(start));
+		const next = await seenAfter(user, LAST_SEEN_INTERVAL_MS);
+		expect(next.lastSeen).toEqual(new Date(start + LAST_SEEN_INTERVAL_MS));
+
+		// A simultaneous request loaded the user before the first write.
+		expect((await seenAfter(user, LAST_SEEN_INTERVAL_MS + 5)).lastSeen).toEqual(next.lastSeen);
 	});
 });
 
