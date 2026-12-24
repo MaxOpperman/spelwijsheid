@@ -5,7 +5,7 @@
 	import generateFilteredWords, { generateRandomChars, normalizeIjDigraph } from '$lib/solver';
 	import WelcomeScreen from './WelcomeScreen.svelte';
 	import GameView from './GameView.svelte';
-	import LoadingState from './LoadingState.svelte';
+	import LoadingState from '$lib/components/LoadingState.svelte';
 	import { t } from '$lib/i18n';
 
 	export let wordList: string[];
