@@ -220,3 +220,16 @@ describe('Header', () => {
 		expect(expanded('Toggle menu')).toBe('false');
 	});
 });
+
+describe('Fixed labels', () => {
+	it.each([
+		[Locale.EN_US, 'Toggle dark mode', 'Toggle menu'],
+		[Locale.EN_GB, 'Toggle dark mode', 'Toggle menu'],
+		[Locale.NL_NL, 'Donkere modus in- of uitschakelen', 'Menu openen of sluiten']
+	])('use the language of the locale %s', (value, themeLabel, menuLabel) => {
+		locale.set(value);
+		render(Header);
+		expect(screen.getByRole('button', { name: themeLabel }).title).toBe(themeLabel);
+		expect(screen.getByRole('button', { name: menuLabel })).toBeDefined();
+	});
+});
