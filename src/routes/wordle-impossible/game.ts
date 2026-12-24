@@ -167,6 +167,13 @@ export class ImpossibleGame {
 	}
 
 	/**
+	 * Check if the game ended. The rules have no guess limit, so only a win ends it.
+	 */
+	isOver(): boolean {
+		return this.isWon();
+	}
+
+	/**
 	 * Get elapsed time in milliseconds
 	 */
 	getElapsedTime(): number {

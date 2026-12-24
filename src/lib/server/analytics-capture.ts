@@ -1,11 +1,22 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { updateAnalytics, type AnalyticsPatch } from './analytics-fields';
+import { recordVisit, updateAnalytics, type AnalyticsPatch } from './analytics-fields';
 import { lookupGeo, lookupIsp, parseClientHints, parseUserAgent } from './analytics';
 import { getAnalyticsIp } from './client-address';
-import { coupleInstance, recordVisit } from './user';
+import { coupleInstance } from './identity-matching';
 
 /**
- * Store the analytics data of one request. This function runs at the same time as
+ * Check if a request opens a page: a document, or the data that the client router gets
+ * for a page. If the page loads its data again, for example after a guess in Wordle, the
+ * request comes from the same page.
+ */
+export function isPageNavigation({ request, route, url, isDataRequest }: RequestEvent): boolean {
+	if (request.method !== 'GET' || !route.id || route.id.startsWith('/api/')) return false;
+	const referrer = URL.parse(request.headers.get('referer') ?? '');
+	return !isDataRequest || referrer?.pathname !== url.pathname;
+}
+
+/**
+ * Store the analytics data of one page navigation. This function runs at the same time as
  * the route, so the visitor can withdraw consent before it is complete. Each
  * write checks the consent in its own statement and then changes nothing.
  */
