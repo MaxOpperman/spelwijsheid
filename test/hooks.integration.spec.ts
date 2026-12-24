@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { DrizzleQueryError } from 'drizzle-orm';
+import { users } from '../src/lib/server/db/schema';
 import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
 
@@ -50,18 +51,21 @@ interface RequestOptions {
 	method?: string;
 	address?: string;
 	headers?: HeadersInit;
+	/** Whether the client router requests the data of a page. */
+	isDataRequest?: boolean;
 }
 
 function request(
 	path: string,
 	uid?: string,
 	routeId: string | null = null,
-	{ method, address = '203.0.113.7', headers }: RequestOptions = {}
+	{ method, address = '203.0.113.7', headers, isDataRequest = false }: RequestOptions = {}
 ) {
 	const cookies = new Map<string, string>(uid ? [['uid', uid]] : []);
 	const event = {
 		url: new URL(`http://localhost${path}`),
 		route: { id: routeId },
+		isDataRequest,
 		request: new Request(`http://localhost${path}`, { method, headers }),
 		getClientAddress: () => address,
 		cookies: {
@@ -146,7 +150,7 @@ describe('handle', () => {
 		const { id } = await store.getOrCreateUser(undefined);
 		await setConsent(id, { functional: true, analytics: true });
 		await updatePreferences(id, { darkMode: true });
-		const { cookies, run } = request('/', id);
+		const { cookies, run } = request('/', id, '/');
 
 		await run();
 
@@ -156,15 +160,59 @@ describe('handle', () => {
 		});
 	});
 
+	describe('page navigation', () => {
+		const ORIGIN = 'http://localhost';
+
+		/** Do the requests of a visitor with consent, and return the visit count. */
+		async function countVisits(...requests: Parameters<typeof request>[]) {
+			const { id } = await store.getOrCreateUser(undefined);
+			await setConsent(id, { functional: true, analytics: true });
+			const updates = vi.spyOn(db, 'update');
+			for (const [path, , route, options] of requests) {
+				await request(path, id, route, options).run();
+			}
+			// The capture of each request starts with a query for the location.
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			const statements = updates.mock.calls.length;
+			updates.mockRestore();
+			return { statements, visits: (await store.findUser(id))!.visitCount };
+		}
+
+		const data = (referer?: string): RequestOptions => ({
+			isDataRequest: true,
+			headers: referer ? { referer } : {}
+		});
+
+		it('adds one visit for a document or for the data of a different page', async () => {
+			for (const options of [{}, data(), data(`${ORIGIN}/`), data('not a URL')]) {
+				const { visits } = await countVisits(['/wordle', undefined, '/wordle', options]);
+				expect(visits).toBe(1);
+			}
+		});
+
+		it('adds no visit, and no write, for other requests', async () => {
+			const result = await countVisits(
+				['/api/session', undefined, '/api/session'],
+				['/api/preferences', undefined, '/api/preferences', { method: 'POST' }],
+				['/wordle', undefined, '/wordle', { method: 'POST' }],
+				// The page loads its data again, for example after a guess.
+				['/wordle', undefined, '/wordle', data(`${ORIGIN}/wordle?x=1`)],
+				['/unknown', undefined, null]
+			);
+			expect(result).toEqual({ statements: 0, visits: 0 });
+		});
+	});
+
 	it('answers the request if the background writes fail', async () => {
 		const { id } = await store.getOrCreateUser(undefined);
+		await db.update(users).set({ lastSeen: new Date(0) });
 		await setConsent(id, { functional: true, analytics: true });
 		const update = vi.fn(() => {
 			throw new Error('no write access');
 		});
 		setReal(new Proxy(db, { get: (t, p) => (p === 'update' ? update : Reflect.get(t, p)) }));
 
-		const response = await request('/', id).run();
+		const response = await request('/', id, '/').run();
 
 		expect(response.status).toBe(200);
 		// The last visit and the analytics data.

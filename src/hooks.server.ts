@@ -1,7 +1,7 @@
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit';
 import { building, dev } from '$app/environment';
 import { findUser, touchLastSeen } from '$lib/server/user';
-import { captureAnalytics } from '$lib/server/analytics-capture';
+import { captureAnalytics, isPageNavigation } from '$lib/server/analytics-capture';
 import { startRetentionSchedule } from '$lib/server/retention-schedule';
 import {
 	UID_COOKIE,
@@ -78,10 +78,10 @@ const respond: Handle = async ({ event, resolve }) => {
 		}
 
 		// Best-effort updates that must not block or fail the request.
-		void touchLastSeen(user.id).catch(() => {});
+		void touchLastSeen(user).catch(() => {});
 
-		// Capture analytics only with consent.
-		if (user.consentAnalytics) {
+		// Capture analytics only with consent, and only when the visitor opens a page.
+		if (user.consentAnalytics && isPageNavigation(event)) {
 			void captureAnalytics(event, user.id).catch(() => {});
 		}
 	} else {
