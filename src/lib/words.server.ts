@@ -1,5 +1,8 @@
 import { readFileSync } from 'fs';
 import path from 'path';
+import { isEnglishLocale, joinIjDigraph, normalizeAccentedCharacters } from './word-lists';
+
+export { normalizeAccentedCharacters };
 
 /**
  * Configuration for word filtering
@@ -47,23 +50,6 @@ function getWordlistFile(locale?: string): string {
 		console.warn(`Unrecognized locale "${locale}", defaulting to English US wordlist.`);
 	}
 	return WORDLIST_FILE_BY_LOCALE['en-US'];
-}
-
-/**
- * Return true when the locale uses English (and therefore has no ij digraph).
- * When no locale is provided, the default wordlist is English (en-US), so also returns true.
- */
-function isEnglishLocale(locale?: string): boolean {
-	if (!locale) return true; // default wordlist is en-US
-	return locale.startsWith('en');
-}
-
-/**
- * Normalize accented characters to their base ASCII equivalents.
- * For example: ü → u, é → e, ñ → n, etc.
- */
-export function normalizeAccentedCharacters(text: string): string {
-	return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
 const wordCache: Map<string, string[]> = new Map();
@@ -137,9 +123,7 @@ export function getFilteredWords(config: WordFilterConfig = {}): string[] {
 
 			// For digraph mode (effectiveSplitIj = false), convert 'ij' to 'ĳ' for length calculation
 			// For split mode (effectiveSplitIj = true), keep 'ij' as two characters
-			const processedWord = effectiveSplitIj
-				? normalizedWord
-				: normalizedWord.replace(/ij/g, 'ĳ').replace(/IJ/g, 'Ĳ').replace(/Ij/g, 'Ĳ');
+			const processedWord = effectiveSplitIj ? normalizedWord : joinIjDigraph(normalizedWord);
 
 			const effectiveLength = processedWord.length;
 
@@ -163,7 +147,7 @@ export function getFilteredWords(config: WordFilterConfig = {}): string[] {
 				return lowercase ? processedWord.toLowerCase() : processedWord;
 			} else {
 				// Digraph mode: convert ij to ĳ single character
-				processedWord = processedWord.replace(/ij/g, 'ĳ').replace(/IJ/g, 'Ĳ').replace(/Ij/g, 'Ĳ');
+				processedWord = joinIjDigraph(processedWord);
 				return lowercase ? processedWord.toLowerCase() : processedWord;
 			}
 		});
@@ -181,17 +165,44 @@ export function getSolverWords(config: WordFilterConfig = {}): string[] {
 	});
 }
 
+const wordleCache: Map<string, string[]> = new Map();
+
 /**
- * Get words for Wordle (exactly 5 characters, lowercase, alphabetic only)
+ * Get words for Wordle (exactly 5 characters, lowercase, alphabetic only).
+ * Each list is calculated one time, and the callers share it. Do not change the result.
  */
 export function getWordleWords(config: WordFilterConfig = {}): string[] {
-	return getFilteredWords({
+	const wordleConfig = {
 		...config,
 		exactLength: config.exactLength ?? 5,
 		lowercase: config.lowercase ?? true,
 		alphabeticOnly: config.alphabeticOnly ?? true,
-		splitIjDigraph: config.splitIjDigraph ?? false,
+		// English has no digraph, so the two modes give the same list.
+		splitIjDigraph: isEnglishLocale(config.locale) || (config.splitIjDigraph ?? false),
 		normalizeAccents: config.normalizeAccents ?? true,
-		excludeRomanNumeral: config.excludeRomanNumeral ?? true
-	});
+		excludeRomanNumeral: config.excludeRomanNumeral ?? true,
+		locale: config.locale ?? 'en-US'
+	};
+	const key = JSON.stringify(Object.entries(wordleConfig).sort());
+	let words = wordleCache.get(key);
+	if (!words) {
+		words = getFilteredWords(wordleConfig);
+		wordleCache.set(key, words);
+	}
+	return words;
+}
+
+const permittedWords: WeakMap<string[], Set<string>> = new WeakMap();
+
+/**
+ * Get the set of permitted words for a list from `getWordleWords`. The lists are
+ * shared, so there is one set for each dictionary and word length.
+ */
+export function getPermittedWords(wordList: string[]): Set<string> {
+	let permitted = permittedWords.get(wordList);
+	if (!permitted) {
+		permitted = new Set(wordList);
+		permittedWords.set(wordList, permitted);
+	}
+	return permitted;
 }

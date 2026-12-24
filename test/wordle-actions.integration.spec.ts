@@ -15,7 +15,10 @@ vi.mock('$app/paths', () => ({ base: '' }));
 const { WORDS } = vi.hoisted(() => ({
 	WORDS: ['apple', 'brick', 'cloud', 'dwarf', 'eight', 'fudge', 'ghost']
 }));
-vi.mock('$lib/words.server.ts', () => ({ getWordleWords: () => WORDS }));
+vi.mock('$lib/words.server.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../src/lib/words.server')>()),
+	getWordleWords: () => WORDS
+}));
 
 const store = await import('../src/lib/server/user');
 const wordle = await import('../src/routes/wordle/+page.server');
@@ -164,6 +167,13 @@ describe('Wordle game end', () => {
 			expect(await store.getGameState(uid, 'wordle', WORDLE_KEY)).toEqual(savedBefore);
 			expect(await loadWordle()).toEqual(pageBefore);
 		});
+	});
+
+	it('keeps the answer and the word list on the server until the end', async () => {
+		await playWordle(WRONG_WORDS.slice(0, 5));
+		expect(JSON.stringify(await loadWordle())).not.toContain(ANSWER);
+		await playWordle(WRONG_WORDS.slice(5));
+		expect((await loadWordle()).answer).toBe(ANSWER);
 	});
 
 	it('accepts keys and guesses again after a restart', async () => {
