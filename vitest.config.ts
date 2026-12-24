@@ -44,10 +44,10 @@ export default defineConfig({
 			// The thresholds must only increase. The target is 100% (AGENTS.md).
 			// See "Coverage" in README.md before you change them.
 			thresholds: {
-				statements: 63,
-				branches: 64,
-				functions: 59,
-				lines: 64
+				statements: 66,
+				branches: 67,
+				functions: 64,
+				lines: 67
 			}
 		}
 	}
