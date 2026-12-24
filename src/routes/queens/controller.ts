@@ -1,11 +1,6 @@
 import { base } from '$app/paths';
 import { derived, get, writable } from 'svelte/store';
-import {
-	generatePuzzle,
-	QueensGame,
-	type Cell,
-	isQueenInvalid as isQueenInvalidCell
-} from './game';
+import { generatePuzzle, QueensGame, type Cell } from './game';
 import { getStats, type GameResult } from './stats';
 
 interface QueensLoadState {
@@ -230,10 +225,6 @@ export function createQueensController() {
 		}
 	}
 
-	function isQueenInvalid(row: number, col: number): boolean {
-		return isQueenInvalidCell(get(board), row, col, get(game)?.puzzle.size ?? 0);
-	}
-
 	function dispose(): void {
 		const currentGame = get(game);
 		if (currentGame && !get(won)) {
@@ -269,7 +260,6 @@ export function createQueensController() {
 		handleMouseUp,
 		handleUndo,
 		handleClear,
-		isQueenInvalid,
 		dispose
 	};
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getRegionColor } from './game';
+	import { getRegionColor, isQueenInvalid } from './game';
 	import { confetti } from '@neoconfetti/svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { onMount, onDestroy } from 'svelte';
@@ -24,7 +24,6 @@
 		handleMouseUp,
 		handleUndo,
 		handleClear,
-		isQueenInvalid,
 		dispose
 	} = controller;
 
@@ -67,7 +66,7 @@
 			{#each $board as row, rowIndex (rowIndex)}
 				{#each row as cell, colIndex (`${rowIndex}-${colIndex}`)}
 					{@const color = getRegionColor(cell.region, $game.puzzle.size)}
-					{@const invalid = isQueenInvalid(rowIndex, colIndex)}
+					{@const invalid = isQueenInvalid($board, rowIndex, colIndex, $game.puzzle.size)}
 					<button
 						class="cell"
 						class:has-cross={cell.state === 'cross'}
