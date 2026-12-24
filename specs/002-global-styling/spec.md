@@ -83,7 +83,7 @@ These colors stay in the component that owns them. `test/global-styling.spec.ts`
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `pinpoint` and its how-to-play page | The five blue clue bands, their text colors, and the label for a clue that was not used.                         |
 | `queens`                            | The region colors in `game.ts`, the queen and cross marks, the cell focus outline, and the confetti colors.      |
-| `wordle` and `wordle-impossible`    | The confetti colors. Tile and key states use tokens.                                                             |
+| `LetterGame`                        | The confetti colors of `wordle` and `wordle-impossible`. Tile and key states use tokens.                         |
 | `DarkModeToggle`                    | The sun, moon, and sky illustration.                                                                             |
 | `about/you`                         | The green and orange confidence badges. Each badge sets its text and its background, so the theme has no effect. |
 
