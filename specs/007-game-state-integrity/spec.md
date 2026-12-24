@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Updated: 2026-12-24. FR-001 and FR-002 are implemented. FR-003 to FR-012 are open. Priority: P1 for FR-001 and FR-002. P2 for the other requirements. Created: 2026-12-23.
+Partially complete. Updated: 2026-12-24. FR-001 to FR-012 are implemented. The row lock is not verified with simultaneous connections of PostgreSQL. Priority: P1 for FR-001 and FR-002. P2 for the other requirements. Created: 2026-12-23.
 
 ## Context
 
@@ -51,10 +51,28 @@ As a player, I can continue an active game after a deployment or a word list upd
 - **FR-011**: The migration must read existing states. Unreadable states must fail safely.
 - **FR-012**: Active Pinpoint games must survive a process restart. The answer must stay on the server until the game ends.
 
-## Open Questions
+## Decisions
 
-- [NEEDS CLARIFICATION: Does a restart of an unfinished Wordle game count as a loss?] Recommendation: count a loss only if the player made one or more guesses.
-- [NEEDS CLARIFICATION: Can we rebuild lost statistics from `game_results`?] The table has wins and losses, but it has no guess count. Recommendation: rebuild played, won, and streak values. Start the guess distribution at zero.
+- **Decision (2026-12-24)**: A restart of an unfinished Wordle game counts as a loss only if the player made one or more guesses. The recommendation was adopted. The maintainer confirms it in the review of the pull request.
+- **Decision (2026-12-24)**: The played, won, and streak values come from `game_results`. The guess distribution starts at zero. The recommendation was adopted. The maintainer confirms it in the review of the pull request.
+
+## Design
+
+- **Store**: `src/lib/server/games/store.ts` reads, checks, and writes the states. Each game has its own schema: `state.ts` in the folder of its route, or `game-store.ts` for Pinpoint. The stored object has a `version`. `readState()` returns `valid`, `none`, or `invalid`. An invalid state stays in the table until the game writes a new state.
+- **Transactions**: `playerTransaction()` does one player request in one transaction, and locks the row of the user first. The lock also operates if the player has no saved game, and it protects the daily streak.
+- **One result for each game**: Each state has a UUID. This UUID is also the primary key of the result, so no new unique key is necessary. Equal results from before this change stay in the table.
+- **Statistics**: `src/lib/server/games/results.ts` calculates all totals from `game_results`. The new column `guess_count` can be null. It is null for old results and for games without guesses.
+- **Migrations**: `0005` adds the column. `0006` deletes the rows with a second copy of the totals (`wordle-stats`, `wordle-impossible-stats`, `wordle-impossible-lastrec`, and `queens-leaderboard`). It also puts `queens-meta` and the Queens board in one row.
+- **Old states**: The app converts an old state when it reads it for the first time, because the Wordle index needs the word list. The answer is then fixed. If the old patterns do not agree with the word at the index, the word list changed after the guesses, and the player gets a new board.
+- **Queens**: The regions identify the puzzle. The server accepts a win only for the puzzle from the start of the game, if the board obeys all rules and the time is in the range of the column. The browser generates the puzzle and measures the time. Thus, the server cannot prove that the puzzle is random, that a person solved it, or that the time is correct.
+- **Pinpoint**: The game is a row in `game_states`. The deletion of a user thus deletes it. It expires after 24 hours, as before. The retention task deletes expired games before it selects the inactive users. The progress of a generation stays in memory.
+
+### Known Limits
+
+- Old Queens boards of size 11 and 12 start again. The old format did not separate the regions 10 and 11, and the old version also loaded these boards incorrectly.
+- Old losses from a restart without a guess stay in `game_results`. The table does not show the difference.
+- An old Impossible Wordle win that the player did not see before the update has no result.
+- A version from before migration `0005` cannot read the new states. See "Rollback" in `README.md`.
 
 ## Non-Goals
 
@@ -73,28 +91,37 @@ As a player, I can continue an active game after a deployment or a word list upd
 
 ## Validation
 
-Validated on 2026-12-24 for FR-001 and FR-002 only. The integration tests use PGlite. The e2e tests use `node-postgres` with a PGlite server.
+Validated on 2026-12-24. The integration tests use PGlite. The e2e tests use `node-postgres` with a PGlite server.
 
-| Acceptance criterion                                                             | Result  | Evidence                                                                                                                                   |
-| -------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Two games give the correct totals with a real driver                             | Met     | `test/wordle-actions.integration.spec.ts` plays two games of Wordle and two of Impossible Wordle. These tests failed on the earlier code.  |
-| A seventh Wordle guess gives 400, and the state does not change                  | Met     | The same file sends a guess, a letter, and `backspace` after a lost game and after a won game.                                             |
-| Tests cover `backspace` after completion, a long key, and a key with a separator | Partial | `backspace` after completion has tests. The key checks are part of FR-005.                                                                 |
-| Two simultaneous completion requests create one result                           | Not met | FR-008 is open.                                                                                                                            |
-| Tests load each old state format and an invalid state for each game              | Partial | `test/wordle-stats.spec.ts` does this for the statistics of the two Wordle games. The other states are part of FR-003, FR-004, and FR-011. |
-| A word list change does not change the answer of an active game                  | Not met | FR-006 is open.                                                                                                                            |
+| Acceptance criterion                                                                | Result  | Evidence                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two games give the correct totals with a real driver                                | Met     | `test/wordle-actions.integration.spec.ts` plays two games of Wordle and two of Impossible Wordle. `test-e2e/wordle.spec.ts` plays three games of Wordle with `node-postgres`.                                                                                                                                                                                                          |
+| A seventh Wordle guess gives 400, and the state does not change                     | Met     | `test/wordle-actions.integration.spec.ts` sends a guess, a letter, and `backspace` after a lost game and after a won game.                                                                                                                                                                                                                                                             |
+| Tests cover `backspace` after completion, a long key, and a key with a separator    | Met     | The same file sends seven incorrect keys, and a letter for a full row. The state does not change.                                                                                                                                                                                                                                                                                      |
+| Two simultaneous completion requests create one result                              | Partial | `test/wordle-actions.integration.spec.ts` and `test/games-api.integration.spec.ts` send two requests at the same time. PGlite has one connection, so its transactions run one after the other. `test/game-store.integration.spec.ts` shows that the primary key prevents a second result. Not verified: the row lock with two connections, because no PostgreSQL server was available. |
+| Tests load each old state format and an invalid state for each game                 | Met     | `test/game-states.spec.ts` tests the formats. The integration tests load an old state and an invalid state for each game. Pinpoint has no old format, because its games were only in memory.                                                                                                                                                                                           |
+| A word list change does not change the answer of an active game                     | Met     | `test/wordle-actions.integration.spec.ts` changes the word list during a new game and during an old game after its first load.                                                                                                                                                                                                                                                         |
+| The migrations are safe for a database with data                                    | Met     | `test/data-lifecycle.integration.spec.ts` runs them on old rows, also with equal results.                                                                                                                                                                                                                                                                                              |
+| Active Pinpoint games survive a process restart, and the answer stays on the server | Met     | `test/pinpoint.integration.spec.ts` loads the modules again and continues the game. It also checks the page data for the answer.                                                                                                                                                                                                                                                       |
 
 ### Open Work
 
-- [x] **FR-001**: Store the statistics of Wordle and Impossible Wordle as objects. Old rows with a JSON string stay valid.
+- [x] **FR-001**: Statistics persist for Wordle and Impossible Wordle.
 - [x] **FR-002**: Reject a guess or a key after a game ends. For Impossible Wordle, only a win ends the game. A tab that is not up to date then shows the end of the game (`test-e2e/wordle.spec.ts`).
-- [ ] **FR-003**: Add a versioned state schema for each game.
-- [ ] **FR-004**: Return a typed "invalid state" result, and start a new board.
-- [ ] **FR-005**: Accept only `backspace` or one permitted character in the Wordle `update` action.
-- [ ] **FR-006**: Store the Wordle answer, not a word list index.
-- [ ] **FR-007**: Record one result for each game, with one win rule. A restart of an unfinished game still counts as a loss.
-- [ ] **FR-008**: Update the state, statistics, and result row in one transaction.
-- [ ] **FR-009**: Use `game_results` as the source for statistics.
-- [ ] **FR-010**: Verify the submitted Queens board on the server.
-- [ ] **FR-011**: Migrate the existing states.
-- [ ] **FR-012**: Keep active Pinpoint games after a process restart.
+- [x] **FR-003**: Add a versioned state schema for each game.
+- [x] **FR-004**: Return a typed "invalid state" result, and start a new board.
+- [x] **FR-005**: Accept only `backspace` or one permitted character in the Wordle `update` action.
+- [x] **FR-006**: Store the Wordle answer, not a word list index.
+- [x] **FR-007**: Record one result for each game, with one win rule.
+- [x] **FR-008**: Update the state and the result row in one transaction. The statistics come from the result rows.
+- [x] **FR-009**: Use `game_results` as the source for statistics.
+- [x] **FR-010**: Verify the submitted Queens board and the time on the server.
+- [x] **FR-011**: Read the old states, and fail safely.
+- [x] **FR-012**: Keep active Pinpoint games after a process restart.
+- [ ] Verify the row lock with two connections to a PostgreSQL server.
+
+These defects were found in a review and are corrected:
+
+- [x] One mouse click on an empty Queens cell put a queen in the cell. It now puts a cross, as the instructions say. Undo now removes one click or one drag (`test/queens-controller.spec.ts`, `test-e2e/game-flow.spec.ts`).
+- [x] The Spelwijze timer showed a negative time after a start, after a pause, and after a reload. It also stopped after a reload of an active game (`test/components/spelwijze-timer.spec.ts`).
+- [x] A late save could open a completed Spelwijze or Queens game again. The server now returns 409 (`test/games-api.integration.spec.ts`).
