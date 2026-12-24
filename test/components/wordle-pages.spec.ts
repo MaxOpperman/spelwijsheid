@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'svelte';
+import { tick, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { darkMode } from '$lib/stores/darkMode';
 import { Locale, locale } from '$lib/stores/locale';
@@ -202,6 +202,17 @@ describe.each(GAMES)('$name keyboard', ({ open, toGuesses }) => {
 		await user.click(key('q'));
 		expect(formGuess()).toBe('whoq');
 		window.removeEventListener('submit', submit, { capture: true });
+	});
+
+	it.each(['"', '\\', ']', '"], [data-key="q'])('ignores the key %j', async (name) => {
+		const errors = vi.fn((event: ErrorEvent) => event.preventDefault());
+		window.addEventListener('error', errors);
+		open();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: name }));
+		window.removeEventListener('error', errors);
+		expect(errors).not.toHaveBeenCalled();
+		await tick();
+		expect(formGuess()).toBe('');
 	});
 
 	it('ignores a key together with the Meta key, and other keys', async () => {
