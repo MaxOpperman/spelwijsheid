@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import solve from '../src/lib/solver';
 import { getSolverWords } from '../src/lib/words.server';
+import { generatePuzzle } from '../src/routes/queens/game';
 import { openPage, reloadPage } from './helpers';
 
 /** Remove the consent banner, because it covers the controls at the bottom. */
@@ -40,6 +41,7 @@ test.describe('Spelwijze', () => {
 		const add = page.getByRole('button', { name: /add/i });
 		const found = page.locator('.found-word');
 		await expect(input).toBeVisible();
+		await expect(page.getByText(/-\d/)).toHaveCount(0);
 		await expect(add).toBeDisabled();
 
 		await input.fill(first);
@@ -90,6 +92,43 @@ test('Queens starts a game, and accepts and undoes a move', async ({ page }) => 
 	await expect(cell).toHaveText('✕');
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(cell).toHaveText('');
+});
+
+test('Queens accepts mouse clicks, and keeps the result of a solved board', async ({ page }) => {
+	const { board, solution } = generatePuzzle(6);
+	const game = {
+		size: 6,
+		regions: board.map((row) => row.map((cell) => cell.region)),
+		cells: Array(6).fill('000000'),
+		moves: 0
+	};
+	await openPage(page, '/');
+	const response = await page.request.post('/api/games/queens', { data: { type: 'new', game } });
+	expect(response.ok()).toBe(true);
+	await openPage(page, '/queens');
+	await dismissConsent(page);
+	const cells = page.getByRole('gridcell');
+	await expect(cells).toHaveCount(36);
+
+	const completed = page.waitForResponse(
+		(r) => r.request().method() === 'POST' && r.request().postDataJSON().type === 'complete'
+	);
+	for (const { row, col } of solution) {
+		const cell = cells.nth(row * 6 + col);
+		await cell.click();
+		await expect(cell).toHaveText('✕');
+		await cell.click();
+		await expect(cell).toContainText('♛');
+	}
+	expect((await completed).ok()).toBe(true);
+	const wins = page.locator('.stat-value').first();
+	const newGame = page.getByRole('button', { name: /new game/i });
+	await expect(newGame).toBeVisible();
+	await expect(wins).toHaveText('1');
+
+	await reloadPage(page);
+	await expect(newGame).toBeVisible();
+	await expect(wins).toHaveText('1');
 });
 
 for (const path of ['/wordle', '/wordle-impossible']) {

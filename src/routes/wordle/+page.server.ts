@@ -1,10 +1,18 @@
-import { fail } from '@sveltejs/kit';
+import { fail, type Cookies } from '@sveltejs/kit';
 import { Game, MAX_GUESSES } from './game.ts';
+import { wordleSchema } from './state.ts';
+import { getWordleStats } from './stats.server.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { getWordleWords } from '$lib/words.server.ts';
-import { parseStats, updateStats } from './stats.ts';
 import { LOCALES } from '$lib/stores/locale';
-import { getGameState, setGameState, clearGameState, recordGameResult } from '$lib/server/user';
+import { recordResult } from '$lib/server/games/results';
+import {
+	clearState,
+	playerTransaction,
+	readState,
+	writeState,
+	type Transaction
+} from '$lib/server/games/store';
 import { getLocale, getWordGameKey, getWordLength, type WordLength } from '$lib/server/word-games';
 
 const WORD_LENGTHS: WordLength[] = [4, 5, 6, 7];
@@ -24,17 +32,42 @@ function getWordList(locale: string, wordLength: WordLength): string[] {
 	return lists[wordLength];
 }
 
-export const load = (async ({ cookies, locals }) => {
+/** Get the variant of the game that the player selected, and its saved state. */
+function getVariant(cookies: Cookies, locals: App.Locals) {
 	const locale = locals.user?.locale ?? getLocale(cookies);
 	const wordLength = getWordLength(cookies, 'wordle-length');
 	const wordList = getWordList(locale, wordLength);
+	const key = getWordGameKey(locale, wordLength);
+	const schema = wordleSchema(wordLength, wordList);
 
-	const gameKey = getWordGameKey(locale, wordLength);
-	const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
-	const savedStats = await getGameState(locals.uid, 'wordle-stats', gameKey);
+	return {
+		wordLength,
+		key,
+		/** Read the active game. Without a valid state, this is a new game. */
+		async readGame(tx: Transaction): Promise<Game> {
+			const saved = await readState(tx, locals.uid, schema, key);
+			const state = saved.status === 'valid' ? saved.state : undefined;
+			return new Game(state, wordList, wordLength);
+		},
+		writeGame: (tx: Transaction, game: Game) =>
+			writeState(tx, locals.uid, schema, game.toState(), key)
+	};
+}
 
-	const game = new Game(savedGame ?? undefined, wordList, wordLength);
-	const stats = parseStats(savedStats);
+/** Record the result of a game. A game that has a result does not get a second one. */
+async function recordGame(tx: Transaction, uid: string, key: string, game: Game): Promise<void> {
+	await recordResult(tx, uid, {
+		id: game.id,
+		game: 'wordle',
+		key,
+		won: game.isWon(),
+		guessCount: game.answers.length
+	});
+}
+
+export const load = (async ({ cookies, locals }) => {
+	const { wordLength, key, readGame } = getVariant(cookies, locals);
+	const game = await playerTransaction(locals.uid, readGame);
 
 	return {
 		wordLength,
@@ -42,90 +75,48 @@ export const load = (async ({ cookies, locals }) => {
 		answers: game.answers,
 		answer: game.answers.length >= MAX_GUESSES ? game.answer : null,
 		answerUsesDigraph: game.answer.includes('ĳ'),
-		stats
+		stats: await getWordleStats(locals.uid, key)
 	};
 }) satisfies PageServerLoad;
 
 export const actions = {
 	update: async ({ request, cookies, locals }) => {
-		const locale = locals.user?.locale ?? getLocale(cookies);
-		const wordLength = getWordLength(cookies, 'wordle-length');
-		const wordList = getWordList(locale, wordLength);
-		const gameKey = getWordGameKey(locale, wordLength);
-		const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
-		const game = new Game(savedGame ?? undefined, wordList, wordLength);
+		const { readGame, writeGame } = getVariant(cookies, locals);
+		const keyPress = (await request.formData()).get('key');
 
-		if (game.isOver()) {
-			return fail(400, { gameOver: true });
-		}
-
-		const data = await request.formData();
-		const keyPress = data.get('key');
-		if (typeof keyPress !== 'string' || !keyPress) {
-			return fail(400, { badGuess: true });
-		}
-
-		const i = game.answers.length;
-
-		if (keyPress === 'backspace') {
-			game.guesses[i] = game.guesses[i].slice(0, -1);
-		} else {
-			game.guesses[i] += keyPress;
-		}
-
-		await setGameState(locals.uid, 'wordle', game.toString(), gameKey);
+		return playerTransaction(locals.uid, async (tx) => {
+			const game = await readGame(tx);
+			if (game.isOver()) return fail(400, { gameOver: true });
+			if (typeof keyPress !== 'string' || !game.press(keyPress)) {
+				return fail(400, { badGuess: true });
+			}
+			await writeGame(tx, game);
+		});
 	},
 
 	enter: async ({ request, cookies, locals }) => {
-		const locale = locals.user?.locale ?? getLocale(cookies);
-		const wordLength = getWordLength(cookies, 'wordle-length');
-		const wordList = getWordList(locale, wordLength);
-		const gameKey = getWordGameKey(locale, wordLength);
-		const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
-		const game = new Game(savedGame ?? undefined, wordList, wordLength);
+		const { key, readGame, writeGame } = getVariant(cookies, locals);
+		const guess = (await request.formData()).getAll('guess').join('');
 
-		if (game.isOver()) {
-			return fail(400, { gameOver: true });
-		}
-
-		const data = await request.formData();
-		const guess = data.getAll('guess') as string[];
-
-		if (!game.enter(guess)) {
-			return fail(400, { badGuess: true });
-		}
-
-		await setGameState(locals.uid, 'wordle', game.toString(), gameKey);
+		return playerTransaction(locals.uid, async (tx) => {
+			const game = await readGame(tx);
+			if (game.isOver()) return fail(400, { gameOver: true });
+			if (!game.enter(guess)) return fail(400, { badGuess: true });
+			await writeGame(tx, game);
+			if (game.isOver()) await recordGame(tx, locals.uid, key, game);
+		});
 	},
 
 	restart: async ({ cookies, locals }) => {
-		const locale = locals.user?.locale ?? getLocale(cookies);
-		const wordLength = getWordLength(cookies, 'wordle-length');
-		const wordList = getWordList(locale, wordLength);
-		const gameKey = getWordGameKey(locale, wordLength);
-		const savedGame = await getGameState<string>(locals.uid, 'wordle', gameKey);
-		const savedStats = await getGameState(locals.uid, 'wordle-stats', gameKey);
-		const game = new Game(savedGame ?? undefined, wordList, wordLength);
-		const stats = parseStats(savedStats);
+		const { key, readGame } = getVariant(cookies, locals);
 
-		// Determine if the game was won and how many guesses were used
-		const won = game.isWon();
-		const guessCount = won ? game.answers.length : undefined;
-
-		// Update stats and persist them server-side
-		const newStats = updateStats(stats, won, guessCount);
-		await setGameState(locals.uid, 'wordle-stats', newStats, gameKey);
-
-		// Record a result row for unified analytics (Wordle is untimed).
-		await recordGameResult({
-			userId: locals.uid,
-			game: 'wordle',
-			locale: gameKey,
-			won
+		await playerTransaction(locals.uid, async (tx) => {
+			const game = await readGame(tx);
+			// An unfinished game is a loss only after one or more guesses. A finished
+			// game has a result, but an old version recorded it here, at the restart.
+			if (game.answers.length > 0) await recordGame(tx, locals.uid, key, game);
+			await clearState(tx, locals.uid, 'wordle', key);
 		});
-
-		// Clear the saved board to start a new game
-		await clearGameState(locals.uid, 'wordle', gameKey);
 	},
 
 	changeLength: async ({ request, cookies }) => {

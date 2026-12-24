@@ -199,14 +199,3 @@ Use exactly this format:
 
 	throw new Error('AI puzzle generation failed');
 }
-
-export function createInitialSession(word: string, clues: string[]) {
-	return {
-		word,
-		clues,
-		revealed: 1,
-		solved: false,
-		failed: false,
-		previousGuesses: [] as string[]
-	};
-}

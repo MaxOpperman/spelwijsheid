@@ -36,6 +36,20 @@
 			"when": 1798075946230,
 			"tag": "0004_delete_stale_analytics",
 			"breakpoints": true
+		},
+		{
+			"idx": 5,
+			"version": "7",
+			"when": 1798078205800,
+			"tag": "0005_guess_count",
+			"breakpoints": true
+		},
+		{
+			"idx": 6,
+			"version": "7",
+			"when": 1798078206912,
+			"tag": "0006_game_state_cleanup",
+			"breakpoints": true
 		}
 	]
 }
