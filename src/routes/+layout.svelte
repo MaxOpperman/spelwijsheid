@@ -3,6 +3,7 @@
 	import { get } from 'svelte/store';
 	import AppShell from '$lib/components/AppShell.svelte';
 	import ConsentBanner from '$lib/components/ConsentBanner.svelte';
+	import '$lib/styles/icons.css';
 	import '../app.css';
 	import { base } from '$app/paths';
 	import { setDarkModeFromServer } from '$lib/stores/darkMode';
