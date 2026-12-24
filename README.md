@@ -159,6 +159,9 @@ The project ships with a full test pyramid.
 # Unit + integration tests (Vitest)
 pnpm test
 
+# Unit + integration tests with a coverage report
+pnpm run test:coverage
+
 # End-to-end tests (Playwright)
 pnpm run test:e2e
 ```
@@ -166,6 +169,31 @@ pnpm run test:e2e
 - **Unit tests** cover pure helpers such as user-agent parsing, client-IP resolution and the GeoLite2 tar extractor.
 - **Integration tests** exercise the storage layer and API endpoints against a **real PostgreSQL** running in-process via [PGlite](https://pglite.dev/) — no Docker required.
 - **End-to-end tests** drive the app in Chromium via [Playwright](https://playwright.dev/), backed by a PGlite instance exposed over TCP. Install the browser once with `npx playwright install chromium`.
+
+### Coverage
+
+`pnpm run test:coverage` measures all TypeScript files in `src/`, also the files that no test imports. The HTML report is in `coverage/index.html`. In CI, the `Tests` workflow shows the totals in the job summary and uploads the report as an artifact.
+
+The command fails if the coverage is below the thresholds in `vitest.config.ts`. The thresholds are the measured values, rounded down to a full percent. The target is 100%, as `AGENTS.md` requires. When you add tests:
+
+1. Run `pnpm run test:coverage` and read the "Coverage summary".
+2. Round each value down to a full percent.
+3. Increase the related threshold in `vitest.config.ts` in the same pull request. Never decrease a threshold.
+
+The thresholds do not include Svelte markup. Use component and end-to-end tests for markup.
+
+### End-to-end test rules
+
+- Open and reload pages with `openPage()` and `reloadPage()` from `test-e2e/helpers.ts`. They wait for `data-app-ready` on `<html>`. The root layout sets this attribute after hydration and after it applies the session response.
+- Use `actAndWaitForPost()` when an action must store data on the server. It creates the response waiter before the action.
+- The suite does not use retries. If a test is unstable, correct the test or the defect.
+
+Set these variables to use different ports, for example when two checkouts run the suite at the same time:
+
+| Variable       | Default | Description                |
+| -------------- | ------- | -------------------------- |
+| `E2E_APP_PORT` | `4173`  | Port of the app server.    |
+| `E2E_DB_PORT`  | `5433`  | Port of the test database. |
 
 Additional quality checks:
 

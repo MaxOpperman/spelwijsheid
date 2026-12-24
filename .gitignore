@@ -27,6 +27,9 @@ static/wordlist-nl-nl.txt
 static/wordlist-en-us.txt
 static/wordlist-en-gb.txt
 
+# Vitest coverage
+/coverage
+
 # Playwright
 /test-results
 /playwright-report
