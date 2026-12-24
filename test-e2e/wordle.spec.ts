@@ -1,15 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { getWordleWords } from '../src/lib/words.server';
+import { openPage, reloadPage } from './helpers';
 import { ImpossibleGame } from '../src/routes/wordle-impossible/game';
 
 const WORDS = ['crane', 'slate', 'pound', 'light', 'broom', 'fudge'];
 
 const playAgain = (page: Page) => page.locator('button.restart');
-
-/** Open the page and wait until it accepts keys. */
-async function openGame(page: Page, path: string) {
-	await page.goto(path, { waitUntil: 'networkidle' });
-}
 
 /** Enter a word and wait for the server to answer. */
 async function enterWord(page: Page, word: string) {
@@ -51,7 +47,7 @@ async function winImpossibleGame(page: Page) {
 
 test.describe('Wordle', () => {
 	test('keeps the statistics after a game and a reload', async ({ page }) => {
-		await openGame(page, '/wordle');
+		await openPage(page, '/wordle');
 
 		await playGame(page);
 		for (const gamesPlayed of ['1', '2']) {
@@ -59,7 +55,7 @@ test.describe('Wordle', () => {
 			await expect(playAgain(page)).toBeHidden();
 			await playGame(page);
 			await expect(page.locator('.stat-value').first()).toHaveText(gamesPlayed);
-			await page.reload({ waitUntil: 'networkidle' });
+			await reloadPage(page);
 			await expect(page.locator('.stat-value').first()).toHaveText(gamesPlayed);
 		}
 	});
@@ -68,9 +64,9 @@ test.describe('Wordle', () => {
 		page,
 		context
 	}) => {
-		await openGame(page, '/wordle');
+		await openPage(page, '/wordle');
 		const staleTab = await context.newPage();
-		await openGame(staleTab, '/wordle');
+		await openPage(staleTab, '/wordle');
 		await playGame(page);
 
 		const response = await enterWord(staleTab, 'crane');
@@ -85,16 +81,16 @@ test.describe('Impossible Wordle', () => {
 		page,
 		context
 	}) => {
-		await openGame(page, '/wordle-impossible');
+		await openPage(page, '/wordle-impossible');
 		const staleTab = await context.newPage();
-		await openGame(staleTab, '/wordle-impossible');
+		await openPage(staleTab, '/wordle-impossible');
 		await winImpossibleGame(page);
 
 		const response = await enterWord(staleTab, 'crane');
 
 		expect(response).toMatchObject({ type: 'failure', status: 400 });
 		await expect(playAgain(staleTab)).toBeVisible();
-		await page.reload({ waitUntil: 'networkidle' });
+		await reloadPage(page);
 		await expect(page.locator('.stat-value').first()).toHaveText('1');
 	});
 });
