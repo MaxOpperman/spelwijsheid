@@ -151,16 +151,12 @@
 			pauseStartTime = gameState.pauseStartTime || null;
 			hasSavedGame = gameId !== '';
 
-			// Restore time state
-			if (gameState.timeStarted && gameStarted && !gameComplete) {
-				if (gamePaused) {
-					// If game was paused when saved, restore the time state without starting timer
-					timeStarted = gameState.timeStarted;
-					currentTime = Date.now();
-				} else {
-					// If game was active when saved, adjust time for elapsed time
-					timeStarted = Date.now() - gameState.elapsedTime * 1000 - pausedTime;
-				}
+			// Continue from the elapsed time, because the time without the page does not count.
+			// A paused game has `gameStarted` false, and its pause starts again now.
+			if (gamePaused || (gameState.timeStarted && gameStarted && !gameComplete)) {
+				currentTime = Date.now();
+				timeStarted = currentTime - gameState.elapsedTime * 1000 - pausedTime;
+				if (gamePaused) pauseStartTime = currentTime;
 			}
 			if (gameStarted && !gameComplete && !gamePaused) startTimer();
 			checkCompletion();
