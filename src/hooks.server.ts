@@ -10,6 +10,10 @@ import {
 	themeCookieOptions
 } from '$lib/server/session';
 import { isScannerPath } from '$lib/server/request-filter';
+import { compressResponse } from '$lib/server/compression';
+
+/** The published word lists are public and cacheable, so they have no session. */
+const WORD_LIST_ROUTE = '/api/word-lists/[name]/[locale]/[version]';
 
 /**
  * Start the daily retention task when the production server starts. The build,
@@ -34,6 +38,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			status: 404,
 			headers: { 'cache-control': 'no-store' }
 		});
+	}
+
+	if (event.route.id === WORD_LIST_ROUTE) {
+		return resolve(event);
 	}
 
 	const existingUid = event.cookies.get(UID_COOKIE);
@@ -63,5 +71,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 		'Accept-CH',
 		'Sec-CH-UA-Arch, Sec-CH-UA-Platform-Version, Sec-CH-UA-Full-Version-List'
 	);
-	return response;
+	return compressResponse(event.request, response);
 };

@@ -41,10 +41,11 @@ beforeEach(async () => {
 	await client.exec('TRUNCATE TABLE users, identities CASCADE;');
 });
 
-function request(path: string, uid?: string) {
+function request(path: string, uid?: string, routeId: string | null = null) {
 	const cookies = new Map<string, string>(uid ? [['uid', uid]] : []);
 	const event = {
 		url: new URL(`http://localhost${path}`),
+		route: { id: routeId },
 		request: new Request(`http://localhost${path}`),
 		getClientAddress: () => '203.0.113.7',
 		cookies: {
@@ -104,6 +105,24 @@ describe('handle', () => {
 		expect((await run()).status).toBe(404);
 		expect(resolve).not.toHaveBeenCalled();
 		expect(cookies.size).toBe(0);
+	});
+
+	it('answers a word list request without a session, also for a known visitor', async () => {
+		const { id } = await store.getOrCreateUser(undefined);
+		await setConsent(id, { functional: true, analytics: true });
+		// Each use of the database fails.
+		setReal({});
+		const route = '/api/word-lists/[name]/[locale]/[version]';
+		for (const uid of [undefined, id]) {
+			const { event, cookies, run } = request('/api/word-lists/solver/nl-NL/1', uid, route);
+			expect(await (await run()).text()).toBe('page');
+			expect(cookies.get('uid')).toBe(uid);
+			expect(cookies.has('theme')).toBe(false);
+			expect(event.locals.uid).toBeUndefined();
+		}
+		setReal(db);
+		expect((await client.query('SELECT id FROM users')).rows).toHaveLength(1);
+		expect((await store.getOrCreateUser(id)).ip).toBeNull();
 	});
 
 	it('does not use the database during the build', async () => {
