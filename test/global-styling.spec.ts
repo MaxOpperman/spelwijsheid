@@ -107,12 +107,11 @@ describe.each(Object.entries(themes))('%s theme contrast', (_theme, tokens) => {
  */
 const LOCAL_COLOR_FILES = [
 	'lib/components/DarkModeToggle.svelte',
+	'lib/components/LetterGame.svelte',
 	'routes/about/you/+page.svelte',
 	'routes/pinpoint/+page.svelte',
 	'routes/pinpoint/how-to-play/+page.svelte',
-	'routes/queens/+page.svelte',
-	'routes/wordle/+page.svelte',
-	'routes/wordle-impossible/+page.svelte'
+	'routes/queens/+page.svelte'
 ];
 
 const COLOR_LITERAL =
