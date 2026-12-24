@@ -2,12 +2,7 @@ import { and, eq, lt, lte, notExists, sql } from 'drizzle-orm';
 import { db } from './db';
 import { gameResults, gameStates, identities, users } from './db/schema';
 import { ANALYTICS_RESET } from './analytics-fields';
-import {
-	CONSENT_VERSION,
-	DATA_RETENTION_DAYS,
-	INACTIVE_USER_DAYS,
-	PINPOINT_LIFETIME_MS
-} from './session';
+import { INACTIVE_USER_DAYS, PINPOINT_LIFETIME_MS } from './session';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,45 +23,6 @@ export async function deleteEmptyIdentities(executor: Executor, id?: string): Pr
 		.where(and(id ? eq(identities.id, id) : undefined, notExists(members)))
 		.returning({ id: identities.id });
 	return deleted.length;
-}
-
-/**
- * Store a consent decision. A decision without analytics consent also deletes
- * all analytics data of the user in the same statement.
- */
-export async function setConsent(
-	id: string,
-	consent: { functional: boolean; analytics: boolean }
-): Promise<void> {
-	const now = new Date();
-	const decision = {
-		consentFunctional: consent.functional,
-		consentAnalytics: consent.analytics,
-		consentUpdatedAt: now,
-		consentVersion: CONSENT_VERSION
-	};
-
-	if (consent.analytics) {
-		const dataRetentionExpiresAt = new Date(now.getTime() + DATA_RETENTION_DAYS * DAY_MS);
-		await db
-			.update(users)
-			.set({ ...decision, dataRetentionExpiresAt })
-			.where(eq(users.id, id));
-		return;
-	}
-
-	await db.transaction(async (tx) => {
-		const [before] = await tx
-			.select({ identityId: users.identityId })
-			.from(users)
-			.where(eq(users.id, id))
-			.for('update');
-		await tx
-			.update(users)
-			.set({ ...ANALYTICS_RESET, ...decision, dataRetentionExpiresAt: null })
-			.where(eq(users.id, id));
-		if (before?.identityId) await deleteEmptyIdentities(tx, before.identityId);
-	});
 }
 
 /** Delete a user. The foreign keys also delete the game states and the results. */

@@ -1,5 +1,5 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { getEffectivePreferences } from '$lib/server/user';
+import { getEffectivePreferences } from '$lib/server/preferences';
 import { getChosenTheme } from '$lib/server/visitor';
 
 /** The state of a visitor who has no user in the database. */

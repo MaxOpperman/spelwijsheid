@@ -1,7 +1,6 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { parseDeviceSignals } from '$lib/server/device-signals';
+import { parseDeviceSignals, updateDeviceSignals } from '$lib/server/device-signals';
 import { readJson } from '$lib/server/request-body';
-import { updateDeviceSignals } from '$lib/server/user';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	// Screen size is analytics data: only store it with analytics consent.

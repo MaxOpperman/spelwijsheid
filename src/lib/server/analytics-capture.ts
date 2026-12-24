@@ -1,8 +1,8 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { updateAnalytics, type AnalyticsPatch } from './analytics-fields';
+import { recordVisit, updateAnalytics, type AnalyticsPatch } from './analytics-fields';
 import { lookupGeo, lookupIsp, parseClientHints, parseUserAgent } from './analytics';
 import { getAnalyticsIp } from './client-address';
-import { coupleInstance, recordVisit } from './user';
+import { coupleInstance } from './identity-matching';
 
 /**
  * Store the analytics data of one request. This function runs at the same time as
