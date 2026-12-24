@@ -31,18 +31,6 @@ export async function openPage(page: Page, path: string): Promise<void> {
 	await waitUntilReady(page);
 }
 
-/**
- * Open a page that can have no client scripts. In the production build, some pages have
- * `csr = dev`. They show only text, and never become interactive. The result is true if
- * the page has client scripts.
- */
-export async function openStaticOrAppPage(page: Page, path: string): Promise<boolean> {
-	await page.goto(path);
-	const isInteractive = (await page.content()).includes('__sveltekit_');
-	if (isInteractive) await waitUntilReady(page);
-	return isInteractive;
-}
-
 /** Reload the page and wait until it is interactive. */
 export async function reloadPage(page: Page): Promise<void> {
 	await page.reload();
