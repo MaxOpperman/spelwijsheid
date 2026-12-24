@@ -1,3 +1,5 @@
+import { getPermittedWords } from '$lib/words.server.ts';
+
 /** The number of guesses that a player has in one game */
 export const MAX_GUESSES = 6;
 
@@ -15,7 +17,7 @@ export class Game {
 	 */
 	constructor(serialized: string | undefined, wordList: string[], wordLength: number = 5) {
 		this.wordList = wordList;
-		this.allowed = new Set(wordList);
+		this.allowed = getPermittedWords(wordList);
 		this.wordLength = wordLength;
 
 		if (serialized) {
