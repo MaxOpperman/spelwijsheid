@@ -408,7 +408,7 @@
 		background: var(--color-surface);
 		padding: 0.85rem 1rem;
 		border-radius: 0.5rem;
-		border: 1px solid color-mix(in oklab, var(--color-primary), white 82%);
+		border: 1px solid var(--color-primary-light);
 	}
 
 	h2 {
@@ -436,13 +436,13 @@
 		height: 320px;
 		width: 100%;
 		border-radius: 0.5rem;
-		border: 1px solid color-mix(in oklab, var(--color-primary), white 82%);
+		border: 1px solid var(--color-primary-light);
 		z-index: 1; /* Keep leaflet under other overlays like headers */
 	}
 
 	.advanced {
 		margin-top: 2rem;
-		border-top: 1px solid color-mix(in oklab, var(--color-primary), white 82%);
+		border-top: 1px solid var(--color-primary-light);
 		padding-top: 1.25rem;
 	}
 
@@ -477,7 +477,7 @@
 	code {
 		font-family: var(--font-mono);
 		font-size: 0.8em;
-		background: color-mix(in oklab, var(--color-primary), white 90%);
+		background: var(--color-primary-soft);
 		padding: 0.1em 0.35em;
 		border-radius: 0.25rem;
 		word-break: break-all;

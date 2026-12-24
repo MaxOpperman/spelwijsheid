@@ -113,7 +113,7 @@
 		background: var(--color-surface);
 		padding: 2rem;
 		border-radius: 12px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 		border: 1px solid var(--color-primary-light);
 	}
 
@@ -163,7 +163,7 @@
 
 	.optional {
 		background: var(--color-primary-light);
-		color: var(--color-primary);
+		color: var(--color-primary-hover);
 	}
 
 	.back-link {
@@ -187,7 +187,7 @@
 		background: var(--color-primary);
 		color: var(--color-surface);
 		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+		box-shadow: var(--shadow-menu);
 	}
 
 	@media (max-width: 768px) {

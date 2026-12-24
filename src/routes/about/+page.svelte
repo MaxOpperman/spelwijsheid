@@ -41,9 +41,9 @@
 		border-radius: 0.5rem;
 		font-weight: 600;
 		text-decoration: none;
-		color: var(--color-primary);
+		color: var(--color-primary-hover);
 		background: var(--color-primary-light);
-		border: 1px solid color-mix(in oklab, var(--color-primary), white 65%);
+		border: 1px solid color-mix(in oklab, var(--color-primary) 35%, transparent);
 		transition:
 			background-color 120ms ease,
 			color 120ms ease,
@@ -54,13 +54,8 @@
 	.about-you-button:focus-visible {
 		background: var(--color-primary);
 		border-color: var(--color-primary);
-		color: #fff;
+		color: var(--color-on-primary);
 		text-decoration: none;
-	}
-
-	.about-you-button:focus-visible {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
 	}
 
 	.arrow {

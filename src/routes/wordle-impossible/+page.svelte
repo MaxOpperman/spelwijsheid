@@ -426,12 +426,12 @@
 	.letter.missing {
 		background: var(--color-bg-0);
 		color: var(--color-text);
-		opacity: 0.6;
+		opacity: 0.75;
 	}
 
 	.letter.exact {
 		background: var(--color-theme-2);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-theme-2);
 	}
 
@@ -439,7 +439,7 @@
 		border: 2px solid var(--color-theme-2);
 	}
 
-	.selected {
+	.selected:not(:focus-visible) {
 		outline: 2px solid var(--color-theme-1);
 	}
 
@@ -480,12 +480,12 @@
 
 	.keyboard button.exact {
 		background: var(--color-theme-2);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-theme-2);
 	}
 
 	.keyboard button.missing {
-		opacity: 0.5;
+		opacity: 0.75;
 	}
 
 	.keyboard button.close {
@@ -494,8 +494,7 @@
 
 	.keyboard button:focus {
 		background: var(--color-theme-1);
-		color: white;
-		outline: none;
+		color: var(--color-on-primary);
 	}
 
 	.keyboard button[data-key='enter'],
@@ -524,7 +523,8 @@
 	.restart {
 		width: 100%;
 		padding: 1rem;
-		background: rgba(255, 255, 255, 0.5);
+		background: var(--color-surface);
+		color: var(--color-text);
 		border-radius: 2px;
 		border: none;
 	}
@@ -532,29 +532,13 @@
 	.restart:focus,
 	.restart:hover {
 		background: var(--color-theme-1);
-		color: white;
-		outline: none;
+		color: var(--color-on-primary);
 	}
 
 	.loading-indicator {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-	}
-
-	.spinner {
-		width: 30px;
-		height: 30px;
-		border: 3px solid rgba(var(--color-theme-1-rgb, 255, 62, 0), 0.3);
-		border-top-color: var(--color-theme-1);
-		border-radius: 50%;
-		animation: spin 0.8s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
 	}
 
 	@keyframes wiggle {

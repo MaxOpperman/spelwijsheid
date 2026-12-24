@@ -74,7 +74,7 @@
 		border-radius: 12px;
 		padding: 2rem;
 		margin-bottom: 2rem;
-		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.example {
@@ -104,7 +104,7 @@
 	.input-demo.required {
 		border-color: var(--color-accent);
 		border-width: 3px;
-		background-color: rgba(5, 150, 105, 0.05);
+		background-color: color-mix(in srgb, var(--color-accent) 5%, transparent);
 		box-shadow: 0 0 0 1px var(--color-accent);
 	}
 
@@ -131,25 +131,24 @@
 		text-align: center;
 		font-size: 0.9rem;
 		transition: all 0.2s ease;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 		color: var(--color-text);
 	}
 
 	/* Incorrect / invalid example styling */
 	.word-item.incorrect {
-		border-color: var(--color-error, #dc2626);
-		background-color: rgba(220, 38, 38, 0.06);
-		box-shadow: 0 4px 12px rgba(220, 38, 38, 0.08);
+		border-color: var(--color-error);
+		background-color: var(--color-error-bg);
 	}
 
 	.word-item.incorrect strong {
-		color: var(--color-error, #dc2626);
+		color: var(--color-error);
 	}
 
 	.word-item:hover {
 		border-color: var(--color-primary);
 		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+		box-shadow: var(--shadow-menu);
 		background-color: var(--color-primary-light);
 	}
 
@@ -177,7 +176,7 @@
 		border-radius: 12px;
 		padding: 2rem;
 		margin-top: 2rem;
-		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.rules-section h3 {
@@ -232,5 +231,24 @@
 
 	strong {
 		color: var(--color-primary);
+	}
+
+	.word-item:hover strong {
+		color: var(--color-primary-hover);
+	}
+
+	@media (max-width: 480px) {
+		.content-container {
+			padding-inline: 0;
+		}
+
+		.info-card,
+		.rules-section {
+			padding: 1rem;
+		}
+
+		.example {
+			flex-wrap: wrap;
+		}
 	}
 </style>

@@ -211,7 +211,7 @@
 		margin: 2rem auto;
 		max-width: 600px;
 		background-color: var(--color-surface);
-		box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	legend {
@@ -247,9 +247,7 @@
 	}
 
 	input[type='text']:focus {
-		outline: none;
 		border-color: var(--color-primary);
-		box-shadow: 0 0 0 3px var(--color-primary-light);
 		background-color: var(--color-bg-2);
 	}
 
@@ -282,7 +280,7 @@
 		text-align: center;
 		font-weight: 500;
 		transition: all 0.2s ease;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 		color: var(--color-text);
 		overflow: hidden;
 	}
@@ -308,20 +306,20 @@
 	li:hover {
 		border-color: var(--color-primary);
 		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+		box-shadow: var(--shadow-menu);
 		background-color: var(--color-primary-light);
 	}
 
 	/* Checked state must come after hover to override */
 	li.checked {
-		opacity: 0.5;
+		color: var(--color-text-muted);
 		background-color: var(--color-bg-0);
-		border-color: rgba(128, 128, 128, 0.3);
+		border-color: var(--color-border);
 	}
 
 	li.checked:hover {
 		transform: none;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 		background-color: var(--color-bg-0);
 	}
 
@@ -338,7 +336,7 @@
 	input[type='text'].selected {
 		border-color: var(--color-accent);
 		border-width: 3px;
-		background-color: rgba(5, 150, 105, 0.05);
+		background-color: color-mix(in srgb, var(--color-accent) 5%, transparent);
 		box-shadow: 0 0 0 1px var(--color-accent);
 	}
 
@@ -391,7 +389,6 @@
 		gap: 0;
 		border: 2px solid var(--color-primary-light);
 		border-radius: 8px;
-		overflow: hidden;
 	}
 
 	.toggle-buttons button {
@@ -406,7 +403,12 @@
 		border-right: 1px solid var(--color-primary-light);
 	}
 
+	.toggle-buttons button:first-child {
+		border-radius: 6px 0 0 6px;
+	}
+
 	.toggle-buttons button:last-child {
+		border-radius: 0 6px 6px 0;
 		border-right: none;
 	}
 
@@ -416,7 +418,7 @@
 
 	.toggle-buttons button.active {
 		background-color: var(--color-primary);
-		color: white;
+		color: var(--color-on-primary);
 		font-weight: 600;
 	}
 
@@ -428,5 +430,24 @@
 	.pangram {
 		font-weight: 700;
 		color: var(--color-accent);
+	}
+
+	li:not(.checked):hover .pangram {
+		color: inherit;
+	}
+
+	@media (max-width: 480px) {
+		fieldset {
+			padding: 1rem;
+		}
+
+		input[type='text'] {
+			width: 3rem;
+			height: 3rem;
+		}
+
+		.sort-control {
+			flex-wrap: wrap;
+		}
 	}
 </style>

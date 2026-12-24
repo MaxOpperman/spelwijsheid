@@ -235,11 +235,11 @@
 		top: 100%;
 		left: 0;
 		background: var(--color-surface);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+		box-shadow: var(--shadow-menu);
 		border-radius: 4px;
 		min-width: 180px;
 		padding: 0.5rem 0;
-		z-index: 10000;
+		z-index: var(--layer-navigation);
 		list-style: none;
 		margin: 0;
 		height: auto;
@@ -321,7 +321,7 @@
 			border: none;
 			cursor: pointer;
 			padding: 0;
-			z-index: 1001;
+			z-index: calc(var(--layer-navigation) + 1); /* Stays above the open menu */
 		}
 
 		.hamburger {
@@ -371,15 +371,19 @@
 			width: 70%;
 			max-width: 300px;
 			background: var(--color-surface);
-			transition: right 0.3s ease;
-			z-index: 1000;
+			visibility: hidden; /* Keeps the closed menu out of the focus order */
+			transition:
+				right 0.3s ease,
+				visibility 0.3s;
+			z-index: var(--layer-navigation);
 			flex-direction: column;
 			justify-content: flex-start;
 			padding-top: 4rem;
-			box-shadow: -2px 0 10px rgba(0, 0, 0, 0.1);
+			box-shadow: var(--shadow-menu);
 		}
 
 		nav.mobile-open {
+			visibility: visible;
 			right: 0;
 		}
 
@@ -413,12 +417,8 @@
 		}
 
 		nav a:hover {
-			background: rgba(0, 0, 0, 0.05);
+			background: var(--color-bg-0);
 			border-left-color: var(--color-theme-1);
-		}
-
-		:global(.dark) nav a:hover {
-			background: rgba(255, 255, 255, 0.05);
 		}
 
 		li[aria-current='page']::before {

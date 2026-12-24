@@ -120,7 +120,7 @@
 		background-color: var(--color-surface);
 		border: 2px solid var(--color-primary-light);
 		border-radius: 8px;
-		box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.letters-display {
@@ -347,6 +347,11 @@
 		.game-header {
 			flex-direction: column;
 			gap: 1rem;
+		}
+
+		.letters-display {
+			flex-wrap: wrap;
+			justify-content: center;
 		}
 
 		.game-stats {

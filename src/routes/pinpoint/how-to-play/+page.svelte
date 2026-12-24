@@ -136,7 +136,7 @@
 		background: var(--color-surface);
 		padding: 1.5rem 2rem;
 		border-radius: 12px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+		box-shadow: var(--shadow-panel);
 		border: 1px solid var(--color-primary-light);
 	}
 
@@ -160,7 +160,7 @@
 	.board-example {
 		border-radius: 10px;
 		overflow: hidden;
-		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 		margin: 1rem 0;
 	}
 
@@ -185,7 +185,7 @@
 		color: #1e3a5f;
 	}
 	.band-3 {
-		background-color: #3b82f6;
+		background-color: #2b70e8;
 		color: #fff;
 	}
 	.band-4 {
@@ -203,7 +203,6 @@
 		font-size: 0.75rem;
 		font-weight: 600;
 		letter-spacing: 0.12em;
-		opacity: 0.55;
 	}
 
 	.example-caption {
@@ -235,7 +234,7 @@
 		background: var(--color-primary);
 		color: var(--color-surface);
 		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+		box-shadow: var(--shadow-menu);
 	}
 
 	@media (max-width: 600px) {

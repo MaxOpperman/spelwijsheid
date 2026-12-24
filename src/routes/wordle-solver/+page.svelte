@@ -404,7 +404,7 @@
 		background: var(--color-surface);
 		padding: 1.5rem;
 		border-radius: 8px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.input-section h2 {
@@ -415,8 +415,7 @@
 
 	.hint {
 		font-size: 0.9rem;
-		color: var(--color-text);
-		opacity: 0.7;
+		color: var(--color-text-light);
 		margin: 0 0 1rem 0;
 	}
 
@@ -446,15 +445,14 @@
 	}
 
 	.letter-input.wrong {
-		border-color: #f59e0b;
+		border-color: var(--color-warning);
 		width: 2.5rem;
 		height: 2.5rem;
 		font-size: 1.2rem;
 	}
 
-	.letter-input:focus {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
+	.letter-input.exact::placeholder {
+		color: inherit;
 	}
 
 	.wrong-positions {
@@ -485,8 +483,8 @@
 
 	.letter-tag {
 		padding: 0.25rem 0.5rem;
-		background: #f59e0b;
-		color: var(--color-bg-0);
+		background: var(--color-warning);
+		color: var(--color-on-warning);
 		border: none;
 		border-radius: 4px;
 		font-size: 0.9rem;
@@ -495,7 +493,7 @@
 	}
 
 	.letter-tag:hover {
-		background: #d97706;
+		filter: brightness(1.1);
 	}
 
 	.text-input {
@@ -509,11 +507,6 @@
 		background: var(--color-bg-0);
 		color: var(--color-text);
 		text-transform: lowercase;
-	}
-
-	.text-input:focus {
-		outline: 2px solid var(--color-primary);
-		outline-offset: 2px;
 	}
 
 	.actions {
@@ -558,7 +551,7 @@
 	.show-more-button:hover {
 		background: var(--color-accent);
 		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+		box-shadow: var(--shadow-menu);
 	}
 
 	.results {
@@ -566,7 +559,7 @@
 		padding: 1.5rem;
 		background: var(--color-surface);
 		border-radius: 8px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+		box-shadow: var(--shadow-panel);
 	}
 
 	.results h2 {
@@ -594,16 +587,14 @@
 
 	.no-results {
 		text-align: center;
-		color: var(--color-text);
-		opacity: 0.7;
+		color: var(--color-text-light);
 		font-size: 1.1rem;
 	}
 
 	.note {
 		margin-top: 1rem;
 		text-align: center;
-		color: var(--color-text);
-		opacity: 0.7;
+		color: var(--color-text-light);
 		font-size: 0.9rem;
 	}
 

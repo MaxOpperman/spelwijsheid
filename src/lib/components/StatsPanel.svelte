@@ -168,6 +168,9 @@
 		left: 0.5rem;
 		top: 50%;
 		transform: translateY(-50%);
+		padding: 0 var(--space-1);
+		background: var(--color-surface); /* The bar can be behind the text */
+		border-radius: var(--radius-sm);
 		font-weight: 700;
 	}
 

@@ -168,7 +168,7 @@
 
 	.control-button:hover {
 		background: var(--color-theme-1);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-theme-1);
 	}
 
@@ -179,7 +179,7 @@
 		background: var(--color-bg-0);
 		padding: 2px;
 		border-radius: 8px;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+		box-shadow: var(--shadow-panel);
 		width: min(90vw, 600px);
 		aspect-ratio: 1;
 		user-select: none;
@@ -207,6 +207,12 @@
 	.cell:hover {
 		filter: brightness(0.9);
 		transform: scale(0.95);
+	}
+
+	/* The cells keep their light region color in both themes, so the outline is dark and inside. */
+	.cell:focus-visible {
+		outline-color: rgba(0, 0, 0, 0.9);
+		outline-offset: -4px;
 	}
 
 	.cell:active {
@@ -292,10 +298,10 @@
 
 	.action-button:hover {
 		background: var(--color-theme-1);
-		color: white;
+		color: var(--color-on-primary);
 		border-color: var(--color-theme-1);
 		transform: translateY(-2px);
-		box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+		box-shadow: var(--shadow-menu);
 	}
 
 	.action-button:active {
@@ -305,7 +311,7 @@
 	.new-game-button {
 		padding: 1rem 3rem;
 		background: var(--color-theme-1);
-		color: white;
+		color: var(--color-on-primary);
 		border: none;
 		border-radius: 8px;
 		cursor: pointer;
@@ -319,7 +325,7 @@
 	.new-game-button:hover {
 		background: var(--color-theme-2);
 		transform: translateY(-2px);
-		box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+		box-shadow: var(--shadow-menu);
 	}
 
 	.new-game-button:active {

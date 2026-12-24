@@ -106,7 +106,7 @@
 		margin-top: 2rem;
 		padding: 0.75rem 1.5rem;
 		background: var(--color-theme-1);
-		color: white;
+		color: var(--color-on-primary);
 		text-decoration: none;
 		border-radius: 4px;
 		transition: background 0.2s;
