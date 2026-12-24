@@ -1,10 +1,10 @@
 <script lang="ts">
 	interface Props {
 		value: number;
-		label?: string;
+		label: string;
 	}
 
-	let { value, label = 'Progress' }: Props = $props();
+	let { value, label }: Props = $props();
 	let clampedValue = $derived(Math.min(100, Math.max(0, value)));
 </script>
 

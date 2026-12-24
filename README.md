@@ -170,6 +170,7 @@ pnpm run test:e2e
 ```
 
 - **Unit tests** cover pure helpers such as user-agent parsing, client-IP resolution and the GeoLite2 tar extractor.
+- **Component tests** in `test/components/` mount Svelte components in jsdom and check their states, keyboard operation, and focus.
 - **Integration tests** exercise the storage layer and API endpoints against a **real PostgreSQL** running in-process via [PGlite](https://pglite.dev/) — no Docker required.
 - **End-to-end tests** drive the app in Chromium via [Playwright](https://playwright.dev/), backed by a PGlite instance exposed over TCP. Install the browser once with `npx playwright install chromium`.
 
