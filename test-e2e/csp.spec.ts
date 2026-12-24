@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { generatePuzzle } from '../src/routes/queens/game';
-import { actAndWaitForPost, openPage, openStaticOrAppPage, routes } from './helpers';
+import { actAndWaitForPost, openPage, routes } from './helpers';
 
 // These tests run with the development server and with the production build.
 
@@ -31,8 +31,8 @@ test.describe('Content Security Policy', () => {
 			for (const route of routes) {
 				test(`has no violation on ${route}`, async ({ page }) => {
 					const violations = await recordViolations(page);
-					const isInteractive = await openStaticOrAppPage(page, route);
-					if (isInteractive) await expect(page.getByRole('dialog')).toBeVisible();
+					await openPage(page, route);
+					await expect(page.getByRole('dialog')).toBeVisible();
 					await expect(page.locator('html')).toHaveClass(
 						colorScheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/
 					);
@@ -47,7 +47,7 @@ test.describe('Content Security Policy', () => {
 		const violations = await recordViolations(page);
 		for (const route of ['/wordle', '/queens/how-to-play']) {
 			violations.length = 0;
-			await openStaticOrAppPage(page, route);
+			await openPage(page, route);
 			await page.evaluate(() => {
 				const script = document.createElement('script');
 				script.textContent = 'window.wasInjected = true';
