@@ -51,7 +51,7 @@ Assuming you have [pnpm](https://pnpm.io/installation) installed:
 pnpm install
 ```
 
-> The `preinstall` hook runs `scripts/download-wordlist.js` to fetch the locale word lists into `static/`.
+> The `preinstall` hook runs `scripts/download-wordlist.js` to fetch the locale word lists into `static/`. The version of each list is fixed. See [`scripts/README.md`](scripts/README.md).
 
 ### 2. Configure environment variables
 
@@ -200,7 +200,23 @@ Additional quality checks:
 ```bash
 pnpm run check        # svelte-check type checking
 pnpm run check:style  # prettier + eslint
+pnpm run check:audit  # vulnerable packages
 ```
+
+### Dependency audit
+
+`pnpm run check:audit` examines all packages, because the build bundles `devDependencies` such as SvelteKit into the server. It fails for each advisory with a severity of high or critical. CI runs it for each pull request and before each deployment.
+
+If you cannot update a package, add an exception to `.github/audit-exceptions.json`:
+
+| Field     | Description                                                                      |
+| --------- | -------------------------------------------------------------------------------- |
+| `id`      | The GitHub advisory ID.                                                          |
+| `package` | The name of the vulnerable package.                                              |
+| `reason`  | The reason that the advisory does not apply, and the condition for the removal.  |
+| `expires` | The last day (UTC) of the exception, a maximum of 90 days from the current date. |
+
+After the last day, the check fails, and thus also prevents deployment. Update the package, or examine the reason again before you set a new date.
 
 ## Deployment
 
@@ -216,9 +232,58 @@ The app will be available at `http://localhost:3000`
 
 The compose stack also starts a `postgres:17-alpine` database (with a persistent `db-data` volume). On startup the app container automatically applies pending migrations and, when `MAXMIND_ACCOUNT_ID` / `MAXMIND_LICENSE_KEY` are provided, downloads the GeoLite2 database into the `geoip-data` volume before serving traffic.
 
+The application runs as the `node` user (1000), without root privileges. The `geoip-permissions` service starts first, gives the files in the `geoip-data` volume to this user, and stops. Thus a volume from an earlier version needs no manual step.
+
+The Compose file has a published default database password. Use it only on your own computer. For all other use, see [Database password](#database-password).
+
 ### Self-Hosted with GitHub Actions
 
 See [`runner/README.md`](runner/README.md) for instructions on setting up a self-hosted GitHub Actions runner. You can customize the host port by setting the `HOST_PORT` GitHub repository secret in your repository settings.
+
+A push to `main` starts the deploy workflow. The workflow does these steps for the same commit:
+
+1. It runs the style, type, unit, audit, and e2e checks. If one fails, it stops.
+2. It builds the image and publishes it with the commit hash as the tag.
+3. It deploys that image, and waits until the health check passes.
+
+#### Database password
+
+The deploy command stops if the `POSTGRES_PASSWORD` secret is empty or has the default value. The running application does not change.
+
+PostgreSQL uses `POSTGRES_PASSWORD` only when it makes a new database volume. A new secret does not change the password in an existing database, and the application then cannot log in. Change the two values together:
+
+1. Make sure that no deployment is in progress.
+2. Make a new password with `openssl rand -hex 32`. Use only letters and digits, because the password is part of a URL.
+3. On the host, make a backup. If you use a different `POSTGRES_USER` or `POSTGRES_DB`, change the names in the commands of this procedure.
+
+   ```bash
+   docker exec spelwijsheid-db-1 pg_dump -U spelwijsheid_user -Fc spelwijsheid > spelwijsheid.dump
+   ```
+
+4. Change the password in the database. The command asks for the new password. From this moment until step 6 is complete, new database connections of the application fail.
+
+   ```bash
+   docker exec -it spelwijsheid-db-1 psql -U spelwijsheid_user -d spelwijsheid -c '\password'
+   ```
+
+5. Set the `POSTGRES_PASSWORD` repository secret to the same password.
+6. Start the deploy workflow. Make sure that it passes, and that the application shows its earlier data.
+
+To go back, do step 4 again with the earlier password. Do not remove the `db-data` volume, because it contains all user data.
+
+#### Rollback
+
+> These steps are not tested with Docker.
+
+The deploy command keeps the last healthy image and the one before it on the host, with the local tags `deployed` and `previous`. The registry keeps the image of each deployed commit. To deploy an earlier commit without a build:
+
+1. Find the full hash of the last good commit in **Actions → Deploy to Self-Hosted Server**.
+2. Compare the `drizzle/` folder of the two commits. A rollback does not undo a database migration. Continue only if the earlier version can operate with the current database schema.
+3. Select **Run workflow** on the `main` branch, and enter the hash in `rollback_commit`. The workflow does no checks and no build.
+4. Make sure that the deploy job passes, and that the application operates correctly.
+5. Revert the defective commit on `main`. If you do not, the next push to `main` deploys it again.
+
+If a deployment fails its health check, the workflow fails and does not go back automatically. To see the cause, run `docker logs spelwijsheid-spelwijsheid-1` on the host. Do not copy the logs to a public location.
 
 ### AI-powered games (Ollama)
 
