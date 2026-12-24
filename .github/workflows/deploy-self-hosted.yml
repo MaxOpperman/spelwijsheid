@@ -94,6 +94,10 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEPLOY_COMMIT: ${{ inputs.rollback_commit || github.sha }}
           HOST_PORT: ${{ secrets.HOST_PORT }}
+          ORIGIN: ${{ secrets.ORIGIN }}
+          BODY_SIZE_LIMIT: ${{ secrets.BODY_SIZE_LIMIT }}
+          ADDRESS_HEADER: ${{ secrets.ADDRESS_HEADER }}
+          XFF_DEPTH: ${{ secrets.XFF_DEPTH }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
@@ -103,4 +107,6 @@ jobs:
           OLLAMA_API_URL: ${{ secrets.OLLAMA_API_URL }}
           OLLAMA_MODEL: ${{ secrets.OLLAMA_MODEL }}
           OLLAMA_TIMEOUT_MS: ${{ secrets.OLLAMA_TIMEOUT_MS }}
+          PINPOINT_MAX_CONCURRENT: ${{ secrets.PINPOINT_MAX_CONCURRENT }}
+          PINPOINT_MAX_QUEUE: ${{ secrets.PINPOINT_MAX_QUEUE }}
         run: sudo --non-interactive /usr/local/sbin/spelwijsheid-deploy

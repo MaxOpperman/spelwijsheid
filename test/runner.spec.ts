@@ -172,6 +172,7 @@ esac
 				REGISTRY_TOKEN: 'token',
 				DEPLOY_COMMIT: COMMIT,
 				POSTGRES_PASSWORD: 'a-private-password',
+				ORIGIN: 'https://example.com',
 				...env
 			}
 		});
@@ -242,6 +243,44 @@ esac
 
 	it.each(['3000:22', '/etc', '3000 ', '3000\n4000'])('rejects the host port "%s"', (HOST_PORT) => {
 		expect(deploy({ HOST_PORT })).toMatchObject({ status: 2, calls: [] });
+	});
+
+	it.each(['https://example.com', 'https://a.example.com:8443', 'http://192.0.2.1:3000'])(
+		'accepts the origin "%s"',
+		(ORIGIN) => {
+			expect(deploy({ ORIGIN }).status).toBe(0);
+		}
+	);
+
+	it.each([
+		'',
+		'example.com',
+		'https://',
+		'https://example.com/',
+		'https://example.com/path',
+		'https://user@example.com',
+		'https://example.com\nX=1',
+		'ftp://example.com',
+		'https://example.com $(id)'
+	])('rejects the origin "%s"', (ORIGIN) => {
+		const result = deploy({ ORIGIN });
+		expect(result).toMatchObject({ status: 2, calls: [] });
+		expect(result.stderr).toContain('ORIGIN');
+	});
+
+	it.each([
+		['BODY_SIZE_LIMIT', ['', '64K', '1M', '70000'], ['0', 'Infinity', '64KB', '-1']],
+		['ADDRESS_HEADER', ['', 'x-forwarded-for', 'CF-Connecting-IP'], ['a b', 'a:b', 'a\nb']],
+		['XFF_DEPTH', ['', '1', '2'], ['0', '-1', 'x', '1\n']],
+		['PINPOINT_MAX_CONCURRENT', ['', '1', '10'], ['0', '1.5', 'x']],
+		['PINPOINT_MAX_QUEUE', ['', '0', '50'], ['-1', 'x', '1 ']]
+	])('checks the variable %s', (name, valid, invalid) => {
+		for (const value of valid) expect(deploy({ [name]: value }).status, value).toBe(0);
+		for (const value of invalid) {
+			const result = deploy({ [name]: value });
+			expect(result, value).toMatchObject({ status: 2, calls: [] });
+			expect(result.stderr).toContain(name);
+		}
 	});
 
 	it.each(['login', 'pull', 'up -d'])('stops and removes the token when "%s" fails', (FAIL_ON) => {
