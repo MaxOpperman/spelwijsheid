@@ -47,8 +47,10 @@
 
 		if (event.key === 'Enter' && !submittable) return;
 
-		document
-			.querySelector(`[data-key="${event.key}" i]`)
+		// Do not put the key in a selector: a key such as `"` makes the selector invalid.
+		const key = event.key.toLowerCase();
+		[...document.querySelectorAll<HTMLElement>('[data-key]')]
+			.find((button) => button.dataset.key === key)
 			?.dispatchEvent(new MouseEvent('click', { cancelable: true, bubbles: true }));
 	}
 </script>
