@@ -32,6 +32,25 @@ test.describe('Privacy controls', () => {
 		await expect(page.getByText('Screen Size: 1920x1080')).toBeVisible();
 	});
 
+	test('count only the visited pages, and not the requests of a game', async ({ page }) => {
+		await openWithConsent(page);
+		// This game does not end after three guesses.
+		await openPage(page, '/wordle-impossible');
+		const letters = page.locator('.letter.exact, .letter.close, .letter.missing');
+		for (const [index, word] of ['crane', 'slate', 'pound'].entries()) {
+			await page.keyboard.type(word);
+			await page.keyboard.press('Enter');
+			await expect(letters).toHaveCount((index + 1) * 5);
+		}
+		// The client router opens these pages.
+		await page.getByRole('link', { name: 'About', exact: true }).click();
+		await page.getByRole('link', { name: 'About You' }).click();
+		// The visits are the reload and the game. The server adds the visit of this page while it
+		// loads, so the page can also show it.
+		const visits = page.getByRole('listitem').filter({ hasText: 'Total Visits:' });
+		await expect(visits).toHaveText(/: [23]$/);
+	});
+
 	test('show an error if the server does not save the withdrawal', async ({ page }) => {
 		await openWithConsent(page);
 		await page.route('**/api/consent', (route) => route.fulfill({ status: 500 }));

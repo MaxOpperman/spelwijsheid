@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Updated: 2026-12-24. FR-005 and FR-009 are implemented. All fixed labels in the header have translations, and the Spelwijze logic is in its route. The check with a real screen reader and the fixed texts of the Wordle grid are open. See "Validation".
+Partially complete. Updated: 2026-12-24. FR-005 and FR-009 are implemented. All fixed labels in the header have translations, and the Spelwijze logic is in its route. The texts of the Wordle grid and keyboard have translations. Only the check with a real screen reader is open. See "Validation".
 
 ## Context
 
