@@ -21,14 +21,37 @@ services:
       - OLLAMA_TIMEOUT_MS=${OLLAMA_TIMEOUT_MS:-240000}
     volumes:
       - geoip-data:/app/geoip
+    healthcheck:
+      # Use a static file. Each request for a route without a cookie adds a user to the database.
+      # The server starts only after the migrations, thus this also shows that the database login is correct.
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/robots.txt']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 180s
     depends_on:
       db:
         condition: service_healthy
+      geoip-permissions:
+        condition: service_completed_successfully
+
+  # In earlier versions the application ran as root, thus root owns the files in an existing
+  # volume. This service gives them to the `node` user (1000) of the application image, and stops.
+  geoip-permissions:
+    image: busybox:1.37
+    user: '0:0'
+    command: ['chown', '-R', '1000:1000', '/geoip']
+    network_mode: none
+    cap_drop: ['ALL']
+    cap_add: ['CHOWN']
+    volumes:
+      - geoip-data:/geoip
 
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
+      # The deploy command rejects this default password. It is only for local use.
       - POSTGRES_USER=${POSTGRES_USER:-spelwijsheid_user}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-spelwijsheid_password}
       - POSTGRES_DB=${POSTGRES_DB:-spelwijsheid}
