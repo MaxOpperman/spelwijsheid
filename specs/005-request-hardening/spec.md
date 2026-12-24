@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Priority: P1. Created: 2026-12-23. Implemented: 2026-12-24. One acceptance criterion is not verified, because it needs Docker. See "Validation".
+Complete. Priority: P1. Created: 2026-12-23. Implemented: 2026-12-24. See "Validation" and "Actions for the Maintainer".
 
 ## Context
 
@@ -90,14 +90,14 @@ As a developer, I can follow the README and submit all game forms over local HTT
 
 Validated on 2026-12-24 with the unit suite and the full e2e suite. The `production` project of the e2e suite uses a production build, `scripts/server.js`, and the values from `docker-compose.yml`.
 
-| Acceptance criterion                                        | Result       | Evidence                                                                                                                                                                                |
-| ----------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Invalid input to each route does not return 500             | Met          | `test/api.integration.spec.ts`, `test/games-api.integration.spec.ts`, and `test/wordle-actions.integration.spec.ts` send invalid values and get 400.                                    |
-| 100 unknown paths add no user                               | Met          | `test/hooks.integration.spec.ts` counts the users. `test-e2e/production.spec.ts` opens all pages and gets no `uid` cookie.                                                              |
-| The write limit returns 429, and a second visitor continues | Met          | `test/hooks.integration.spec.ts` tests the session and address limits. The e2e test shows the message, and then plays again.                                                            |
-| Simultaneous AI calls stay below the limit                  | Met          | `test/pinpoint.integration.spec.ts` starts more generations than the limit with a simulated AI service.                                                                                 |
-| No CSP violation on each route in light and dark mode       | Met          | `test-e2e/csp.spec.ts` opens the 16 routes in both themes, with the development server and the production build.                                                                        |
-| The local Docker setup can submit a Wordle guess            | Not verified | Docker was not available. The production server accepted a guess over local HTTP with the same values. The `Docker image building check` workflow now submits a guess to the container. |
+| Acceptance criterion                                        | Result | Evidence                                                                                                                                             |
+| ----------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invalid input to each route does not return 500             | Met    | `test/api.integration.spec.ts`, `test/games-api.integration.spec.ts`, and `test/wordle-actions.integration.spec.ts` send invalid values and get 400. |
+| 100 unknown paths add no user                               | Met    | `test/hooks.integration.spec.ts` counts the users. `test-e2e/production.spec.ts` opens all pages and gets no `uid` cookie.                           |
+| The write limit returns 429, and a second visitor continues | Met    | `test/hooks.integration.spec.ts` tests the session and address limits. The e2e test shows the message, and then plays again.                         |
+| Simultaneous AI calls stay below the limit                  | Met    | `test/pinpoint.integration.spec.ts` starts more generations than the limit with a simulated AI service.                                              |
+| No CSP violation on each route in light and dark mode       | Met    | `test-e2e/csp.spec.ts` opens the 16 routes in both themes, with the development server and the production build.                                     |
+| The local Docker setup can submit a Wordle guess            | Met    | The `Docker image building check` in pull request #225 started the Compose stack and submitted a guess to the container over local HTTP.             |
 
 ### Open Work
 
@@ -110,7 +110,7 @@ Validated on 2026-12-24 with the unit suite and the full e2e suite. The `product
 - [x] **FR-012**: Set `ORIGIN` and `BODY_SIZE_LIMIT`. The deploy command stops without a valid `ORIGIN`.
 - [x] **FR-013**: Remove request data and error text from external sources from the logs.
 - [x] **FR-014**: Use `ADDRESS_HEADER` and `XFF_DEPTH` for a trusted proxy.
-- [ ] Make sure that the Docker workflow submits the Wordle guess in the pull request.
+- [x] Make sure that the Docker workflow submits the Wordle guess in the pull request.
 
 ### Actions for the Maintainer
 
