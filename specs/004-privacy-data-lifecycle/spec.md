@@ -2,13 +2,15 @@
 
 ## Status
 
-Draft. Priority: P1. Created: 2026-12-23.
+Complete. Priority: P1. Created: 2026-12-23. Validated: 2026-12-24. FR-001 to FR-013 are implemented. See "Validation". The maintainer confirms the decisions in the pull request review.
 
 ## Context
 
 The README promises consent-first analytics. It also states that withdrawal of consent immediately unlinks the instance. The implementation does not fully obey these statements, and it does not delete analytics data.
 
 ### Evidence
+
+This evidence describes the code before the implementation.
 
 - **Withdrawal keeps the data.** A local test gave consent and then withdrew it. The row still contained the IP address, browser, operating system, screen size, CPU cores, and visit count. `setConsentAndUnlinkInstance()` clears only `identityId`, `fingerprintHash`, and `matchConfidence`.
 - **Withdrawal has a race condition.** In the same test, `fingerprintHash` had a value again after withdrawal. `hooks.server.ts` starts `captureAnalytics()` before the consent route runs. The capture then finishes after the route. `coupleInstance()` also writes the fingerprint before it checks consent.
@@ -49,11 +51,26 @@ As a visitor, I know that the app deletes my analytics data on the date that it 
 - **FR-012**: In production, the app must not calculate fingerprints if the salt is empty or has the default value. It must log one warning without secret data.
 - **FR-013**: The consent text, README, schema comments, and stored fields must agree. Increase `CONSENT_VERSION` if the data categories change.
 
-## Open Questions
+## Decisions
 
-- [NEEDS CLARIFICATION: Are streaks functional data or analytics data?] Recommendation: treat them as functional data, because they are a game feature. Correct the schema comment and the consent text.
-- [NEEDS CLARIFICATION: Are exact coordinates and postal code necessary?] Recommendation: store only country and region. Remove the map.
-- [NEEDS CLARIFICATION: Which inactivity period applies to FR-009?] Recommendation: 30 days without game data.
+The maintainer confirms these decisions in the pull request review.
+
+- **Decision (2026-12-24)**: Streaks are functional data, because they are a game feature. The recommendation was adopted. The schema comment and the consent text are correct now.
+- **Decision (2026-12-24)**: The app stores only the country and the region. The recommendation was adopted. The migration deletes the city, postal code, latitude, longitude, and accuracy radius. It also deletes the subregion and the GeoIP time zone, because these can be more precise than the region. The continent, EU membership, region code, and registered country stay, because they are not more precise than the country and the region.
+- **Decision (2026-12-24)**: The map and the Leaflet packages are removed. This satisfies FR-011, because the app loads no map tiles.
+- **Decision (2026-12-24)**: The inactivity period is 30 days without a visit, for a user without analytics consent and without game data. The recommendation was adopted. If this visitor returns, the preferences have their default values.
+- **Decision (2026-12-24)**: `CONSENT_VERSION` is now `2026-12-24`. The new version stores less data and adds no data category. Thus, consent for version `2026-07-01` stays valid, and the app does not ask these visitors again. The row keeps the version that the visitor accepted.
+- **Decision (2026-12-24)**: The consent ends when the analytics data expires, and the banner asks the visitor again. If the consent stayed, the next request would collect the same data again.
+- **Decision (2026-12-24)**: The unused column `deleted_at` is removed, because the app deletes the full row.
+- **Decision (2026-12-24)**: The interface asks for confirmation before it deletes all data. It does not ask for confirmation of a withdrawal, because withdrawal must be as easy as consent.
+- **Decision (2026-12-24)**: The migration also deletes the analytics data of users without consent, the empty identities, and all fingerprint hashes. The database does not show if a hash has a secret salt. The app calculates the hash again at the next visit.
+
+## Implementation
+
+- **Field list**: `src/lib/server/analytics-fields.ts` contains `ANALYTICS_FIELDS`, the reset values, and the consent condition for each write.
+- **Withdrawal, deletion, and retention**: `src/lib/server/data-lifecycle.ts`.
+- **Schedule**: `src/lib/server/retention-schedule.ts` runs the retention task in the Node process of the app, at the start and then every 12 hours. `init` in `src/hooks.server.ts` starts it. It does not start during the build, the tests, or `pnpm dev`. Refer to "Retention task" in `README.md`.
+- **Icons**: `src/lib/styles/icons.css` contains only the icons and flags that the app uses. The files come from the same package versions that the CDN supplied.
 
 ## Non-Goals
 
@@ -68,3 +85,38 @@ As a visitor, I know that the app deletes my analytics data on the date that it 
 - A test deletes a visitor. No row in any table refers to that visitor.
 - An e2e test opens each public route without consent. The browser sends no request to a third party.
 - A schema test fails if a new analytics column is not in the FR-002 list.
+
+## Validation
+
+Validated on 2026-12-24.
+
+| Acceptance criterion                                       | Result | Evidence                                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Withdrawal empties all fields in the FR-002 list           | Met    | `test/data-lifecycle.integration.spec.ts` sets each field, withdraws consent through the route, and compares each field with its reset value.                                                                                |
+| A delayed capture does not change the row after withdrawal | Met    | The test holds a capture in the geolocation step until after the withdrawal. More tests withdraw consent before the fingerprint write and before the identity link. The tests failed when the consent condition was removed. |
+| The task removes only expired analytics data               | Met    | The test runs the task two times with one expired visitor and one current visitor. The second run changes nothing.                                                                                                           |
+| No row refers to a deleted visitor                         | Met    | The test reads all tables after `DELETE /api/user`. The e2e test makes sure that the interface asks for confirmation and that the session is new.                                                                            |
+| No third-party request without consent                     | Met    | `test-e2e/third-party.spec.ts` opens each page in `src/routes`. All route tests failed with the old `app.html`.                                                                                                              |
+| The schema test finds a new analytics column               | Met    | The test fails if a column of `users` is not in the FR-002 list or in the list of functional fields.                                                                                                                         |
+
+More checks:
+
+- The production build ran without a database and did not start the task. The production server then started and ran the task one time against a PGlite database.
+- With an empty salt, the production server stored no fingerprint and logged one warning.
+- A temporary browser script compared the GitHub icon, the arrow icon, and the flag with the old CDN styles. The images were identical.
+- The migration test applies the new migrations to a database with data from the older schema. A run on a copy of the production database is not verified, because it is not available here. The Docker image build is not verified, because Docker is not available here.
+
+### Open Work
+
+- [x] **FR-001 to FR-004**: Delete the analytics data at withdrawal, use one field list, and check the consent in each write.
+- [x] **FR-005, FR-006, and FR-009**: Add the retention task.
+- [x] **FR-007 and FR-008**: Add the privacy controls to `/about/you` in all locales.
+- [x] **FR-010**: Host the icon fonts and flags.
+- [x] **FR-011**: Remove the map.
+- [x] **FR-012**: Refuse an empty or public salt in production.
+- [x] **FR-013**: Align the consent text, README, schema comments, and stored fields.
+
+### Actions for the Maintainer
+
+- Make sure that the secret `FINGERPRINT_SALT` has a random value. If not, the app calculates no fingerprints.
+- PostgreSQL hides a dropped column, but the old values can stay in the data files until the rows are written again. Run `VACUUM FULL users;` one time after the deployment to remove them. Old backups also contain the exact location.
