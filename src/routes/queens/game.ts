@@ -215,10 +215,25 @@ function generateRegions(size: number): number[][] {
 function findSolution(regions: number[][], size: number): { row: number; col: number }[] | null {
 	const solution: { row: number; col: number }[] = [];
 	const usedRegions = new Set<number>();
+	const usedRows = new Set<number>();
+
+	// The last column in which each region has a cell.
+	const lastColumns = new Map<number, number>();
+	for (const cells of regions) {
+		cells.forEach((region, col) => {
+			lastColumns.set(region, Math.max(col, lastColumns.get(region) ?? 0));
+		});
+	}
+	const lastColumnEntries = [...lastColumns];
 
 	function backtrack(col: number): boolean {
 		if (col >= size) {
 			return solution.length === size;
+		}
+
+		// Stop if a region without a queen has no cell in the remaining columns.
+		if (lastColumnEntries.some(([region, last]) => last < col && !usedRegions.has(region))) {
+			return false;
 		}
 
 		for (let row = 0; row < size; row++) {
@@ -228,31 +243,15 @@ function findSolution(regions: number[][], size: number): { row: number; col: nu
 				continue;
 			}
 
-			// Create a temporary board to check validity
-			const tempBoard: Cell[][] = Array(size)
-				.fill(0)
-				.map((_, r) =>
-					Array(size)
-						.fill(0)
-						.map((_, c) => ({
-							row: r,
-							col: c,
-							state: 'empty' as CellState,
-							region: regions[r][c]
-						}))
-				);
+			// The search puts one queen in each column, from left to right. Thus only
+			// the previous queen can be diagonally adjacent. Keep this check small: it
+			// runs for each candidate cell and blocks the browser.
+			const isAdjacent = col > 0 && Math.abs(solution[col - 1].row - row) === 1;
 
-			// Place existing queens
-			for (const { row: qRow, col: qCol } of solution) {
-				tempBoard[qRow][qCol].state = 'queen';
-			}
-
-			// Try placing queen at current position
-			tempBoard[row][col].state = 'queen';
-
-			if (isValidPlacement(tempBoard, row, col, size)) {
+			if (!usedRows.has(row) && !isAdjacent) {
 				solution.push({ row, col });
 				usedRegions.add(region);
+				usedRows.add(row);
 
 				if (backtrack(col + 1)) {
 					return true;
@@ -260,6 +259,7 @@ function findSolution(regions: number[][], size: number): { row: number; col: nu
 
 				solution.pop();
 				usedRegions.delete(region);
+				usedRows.delete(row);
 			}
 		}
 
