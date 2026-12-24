@@ -160,6 +160,19 @@ describe('Spelwijze storage', () => {
 		expect(saves).toHaveLength(1);
 	});
 
+	it('saves the last word when the player leaves the page immediately', async () => {
+		const user = setup();
+		const { unmount } = await openSaved();
+		await wait(2);
+		saves = [];
+		await user.type(input(), 'star{Enter}');
+		unmount();
+		await wait(1);
+		expect(saves).toHaveLength(1);
+		expect(saves[0]).toMatchObject({ gameId: '1', foundWords: ['star'] });
+		expect(saves[0].elapsedTime).toBeGreaterThanOrEqual(62);
+	});
+
 	it.each([
 		['there is no saved game', () => Response.json({ state: null })],
 		['the server has an error', () => new Response('', { status: 500 })]

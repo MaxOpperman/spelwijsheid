@@ -7,7 +7,7 @@
 	import { createWordListLoader } from '$lib/stores/wordList';
 	import { removeAccents } from '$lib/word-lists';
 
-	export let data: PageData;
+	let { data }: { data: PageData } = $props();
 
 	const wordList = createWordListLoader(() => data.wordListUrls);
 
