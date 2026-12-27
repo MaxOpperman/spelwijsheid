@@ -1,13 +1,13 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import GameState from '$lib/components/GameState.svelte';
+	import GameState from './GameState.svelte';
 	import WordListStatus from '$lib/components/WordListStatus.svelte';
 	import { onMount } from 'svelte';
 	import { locale } from '$lib/stores/locale';
 	import { createWordListLoader } from '$lib/stores/wordList';
 	import { removeAccents } from '$lib/word-lists';
 
-	export let data: PageData;
+	let { data }: { data: PageData } = $props();
 
 	const wordList = createWordListLoader(() => data.wordListUrls);
 

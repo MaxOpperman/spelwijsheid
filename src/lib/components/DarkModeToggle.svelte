@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { darkMode, toggleDarkMode } from '$lib/stores/darkMode';
+	import { t } from '$lib/i18n';
 </script>
 
 <button
 	class="dark-mode-toggle"
 	onclick={toggleDarkMode}
-	aria-label="Toggle dark mode"
+	aria-label={$t('common.toggleDarkMode')}
 	aria-pressed={$darkMode}
-	title="Toggle dark mode"
+	title={$t('common.toggleDarkMode')}
 >
 	<div class="toggle-background">
 		<div class="sun">
