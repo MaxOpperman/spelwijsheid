@@ -1,3 +1,5 @@
+import { getPermittedWords } from '$lib/words.server.ts';
+
 export class ImpossibleGame {
 	guesses: string[];
 	answers: string[];
@@ -188,8 +190,7 @@ export class ImpossibleGame {
 	 */
 	enter(letters: string[]): boolean {
 		const word = letters.join('');
-		const allowed = new Set(this.wordList);
-		const valid = allowed.has(word);
+		const valid = getPermittedWords(this.wordList).has(word);
 
 		if (!valid) return false;
 

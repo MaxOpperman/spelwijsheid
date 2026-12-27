@@ -23,6 +23,23 @@ The app now supports multiple languages with locale-specific word lists:
 
 Game state (progress, statistics, saved games) is maintained separately per locale, and the ij digraph handling is automatically disabled for English locales where it's not applicable.
 
+### Word list delivery
+
+The HTML contains no word lists. The browser downloads the list for its language from `/api/word-lists/<name>/<locale>/<version>`:
+
+- `solver` contains the words with accents for the Spelwijze game and solver. The browser calculates the form without accents.
+- `wordle-solver` contains the words for all word lengths in the Wordle solver. The answers of the Wordle games stay on the server.
+
+The version contains the upstream version from `scripts/wordlist-sources.js` and a hash of the calculated list. Thus, the URL changes when the dictionary or the filter code changes the list, and the browser can keep a list for one year. The server calculates and compresses each list one time for each process, and keeps only the compressed copy. A word list request uses no session, database, or analytics.
+
+### Compression
+
+The app supplies gzip compression. A reverse proxy does not have to do it:
+
+- `adapter-node` compresses the static and prerendered files during the build.
+- `src/lib/server/word-lists.ts` compresses the word lists.
+- `src/lib/server/compression.ts` compresses the other text responses, such as HTML and JSON.
+
 ## Data storage & privacy
 
 Player progress, preferences and statistics are persisted **server-side in PostgreSQL** (via [Drizzle ORM](https://orm.drizzle.team/) + `pg`). Each visitor is identified by a random UUID stored in an `httpOnly` cookie; the session is bootstrapped client-side through `/api/session`.
