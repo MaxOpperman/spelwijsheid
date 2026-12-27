@@ -103,6 +103,8 @@ test('Queens accepts mouse clicks, and keeps the result of a solved board', asyn
 		moves: 0
 	};
 	await openPage(page, '/');
+	// The server stores a new board without marks only for a visitor that it knows.
+	await page.request.post('/api/preferences', { data: { soundEnabled: false } });
 	const response = await page.request.post('/api/games/queens', { data: { type: 'new', game } });
 	expect(response.ok()).toBe(true);
 	await openPage(page, '/queens');

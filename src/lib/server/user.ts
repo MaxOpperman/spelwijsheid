@@ -5,33 +5,48 @@ import { users, identities, type User } from './db/schema';
 import { computeFingerprint, type FingerprintSignals } from './analytics';
 import { updateAnalytics, withConsent } from './analytics-fields';
 import { deleteEmptyIdentities } from './data-lifecycle';
+import type { PreferencePatch } from './preferences';
 import { isUuid } from './uuid';
+
+/** Get a user by id. The id must be a UUID. */
+export async function findUser(
+	id: string,
+	executor: Pick<typeof db, 'select'> = db
+): Promise<User | undefined> {
+	const [user] = await executor.select().from(users).where(eq(users.id, id)).limit(1);
+	return user;
+}
 
 /**
  * Fetch a user by id, or create a fresh one if it does not exist.
  * The id comes from the `uid` cookie.
  */
-export async function getOrCreateUser(id: string | undefined): Promise<User> {
+export async function getOrCreateUser(
+	id: string | undefined,
+	executor: Pick<typeof db, 'select' | 'insert'> = db,
+	initial: Partial<Pick<User, 'darkMode'>> = {}
+): Promise<User> {
 	// Ignore missing or malformed cookie values: querying/inserting a non-UUID
 	// against the `uuid` column would make Postgres throw and 500 the request.
 	const validId = isUuid(id) ? id : undefined;
 	if (validId) {
-		const existing = await db.select().from(users).where(eq(users.id, validId)).limit(1);
-		if (existing.length > 0) {
-			return existing[0];
-		}
+		const existing = await findUser(validId, executor);
+		if (existing) return existing;
 	}
 	// Either no cookie or the id is unknown/invalid — create a new record.
 	// Generate the id in app code so both branches insert an explicit value.
 	const newId = validId ?? randomUUID();
-	const inserted = await db.insert(users).values({ id: newId }).onConflictDoNothing().returning();
+	const inserted = await executor
+		.insert(users)
+		.values({ ...initial, id: newId })
+		.onConflictDoNothing()
+		.returning();
 
 	if (inserted.length > 0) {
 		return inserted[0];
 	}
 	// Conflict raced with another request; read it back.
-	const row = await db.select().from(users).where(eq(users.id, newId)).limit(1);
-	return row[0];
+	return (await findUser(newId, executor))!;
 }
 
 export async function touchLastSeen(id: string): Promise<void> {
@@ -45,16 +60,6 @@ export async function recordVisit(id: string): Promise<void> {
 		.set({ visitCount: sql`${users.visitCount} + 1`, lastActiveAt: new Date() })
 		.where(withConsent(id));
 }
-
-type PreferencePatch = {
-	darkMode?: boolean;
-	locale?: string;
-	timezone?: string;
-	reducedMotion?: boolean;
-	highContrast?: boolean;
-	soundEnabled?: boolean;
-	onboardingCompleted?: boolean;
-};
 
 async function updatePreferencePatch(id: string, patch: PreferencePatch): Promise<void> {
 	const userPatch: Partial<User> = {};

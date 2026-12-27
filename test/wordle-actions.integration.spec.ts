@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
-import { gameResults, gameStates } from '../src/lib/server/db/schema';
+import { gameResults, gameStates, users, type User } from '../src/lib/server/db/schema';
 import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
 
@@ -39,6 +39,8 @@ type Fields = Record<string, string | string[]>;
 let client: PGlite;
 let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
 let uid: string;
+let user: User | undefined;
+let cookies: Map<string, string>;
 
 /** Make a request event with the parts that the page server uses. */
 function makeEvent(fields: Fields = {}) {
@@ -47,9 +49,12 @@ function makeEvent(fields: Fields = {}) {
 		for (const item of [value].flat()) body.append(name, item);
 	}
 	return {
-		locals: { uid, user: undefined },
+		locals: { uid, user },
 		request: new Request('http://localhost/', { method: 'POST', body }),
-		cookies: { get: () => undefined, set: () => {} }
+		cookies: {
+			get: (name: string) => cookies.get(name),
+			set: (name: string, value: string) => cookies.set(name, value)
+		}
 	} as never;
 }
 
@@ -93,7 +98,9 @@ afterAll(async () => {
 
 beforeEach(async () => {
 	await client.exec('TRUNCATE TABLE users CASCADE;');
-	uid = (await store.getOrCreateUser(undefined)).id;
+	user = await store.getOrCreateUser(undefined);
+	uid = user.id;
+	cookies = new Map();
 	// The random index 0 selects the first word as the answer.
 	vi.spyOn(Math, 'random').mockReturnValue(0);
 });
@@ -260,6 +267,13 @@ describe('changeLength', () => {
 		event.cookies.set = set;
 		await page.actions.changeLength(event as never);
 		expect(set).toHaveBeenCalledWith(name, '6', { path: '/' });
+
+		for (const length of ['8', '5.0', '', '5; Path=/x']) {
+			const other = makeEvent({ length });
+			expect(await page.actions.changeLength(other)).toMatchObject({ status: 400 });
+		}
+		expect(await page.actions.changeLength(makeEvent())).toMatchObject({ status: 400 });
+		expect(cookies.size).toBe(0);
 	});
 });
 
@@ -458,5 +472,90 @@ describe('Impossible Wordle game end', () => {
 			status: 400,
 			data: { badGuess: true }
 		});
+	});
+});
+
+describe('A visitor without a user', () => {
+	const countUsers = () => db.$count(users);
+
+	beforeEach(async () => {
+		await client.exec('TRUNCATE TABLE users CASCADE;');
+		uid = crypto.randomUUID();
+		user = undefined;
+	});
+
+	it.each([
+		['wordle', wordle],
+		['wordle-impossible', impossible]
+	])('gets a user with the first correct guess in %s', async (game, page) => {
+		await page.load(makeEvent());
+		expect(await page.actions.enter(guess('zzzzz'))).toMatchObject({ status: 400 });
+		await page.actions.restart(makeEvent());
+		expect(await countUsers()).toBe(0);
+		expect(cookies.has('uid')).toBe(false);
+
+		cookies.set('theme', 'dark');
+		expect(await page.actions.enter(guess(WRONG_WORDS[0]))).toBeUndefined();
+
+		expect(await db.select().from(users)).toMatchObject([{ id: uid, darkMode: true }]);
+		expect(cookies.get('uid')).toBe(uid);
+		expect(await readStates()).toMatchObject([{ userId: uid, game }]);
+		// The next request has the cookie and continues the same game.
+		await page.actions.enter(guess(WRONG_WORDS[1]));
+		expect(await countUsers()).toBe(1);
+		expect((await page.load(makeEvent()))!.answers).toHaveLength(2);
+	});
+
+	it('gets a user with the first letter without JavaScript', async () => {
+		expect(await wordle.actions.update(press('-'))).toMatchObject({ status: 400 });
+		expect(await countUsers()).toBe(0);
+		await wordle.actions.update(press('a'));
+		expect(await countUsers()).toBe(1);
+	});
+});
+
+describe('Input limits of the Wordle games', () => {
+	it('uses only a supported locale from the user or the cookie', async () => {
+		cookies.set('locale', '../x');
+		await playWordle([WRONG_WORDS[0]]);
+		user = { ...user!, locale: 'old value' };
+		cookies.set('locale', 'nl-NL');
+		await playWordle([WRONG_WORDS[0]]);
+		user = { ...user, locale: 'en-GB' };
+		await playWordle([WRONG_WORDS[0]]);
+		expect((await readStates()).map(({ locale }) => locale).sort()).toEqual([
+			'en-GB-5',
+			'en-US-5',
+			'nl-NL-5'
+		]);
+	});
+
+	it('rejects a body that is too large or is not a form', async () => {
+		for (const page of [wordle, impossible]) {
+			const large = makeEvent({ guess: Array(500).fill('a') });
+			expect(await page.actions.enter(large)).toMatchObject({ status: 400 });
+			const event = makeEvent() as { request: Request };
+			for (const type of ['text/plain', 'multipart/form-data; boundary=x']) {
+				const headers = { 'content-type': type };
+				event.request = new Request('http://localhost', { method: 'POST', headers, body: '{' });
+				expect(await page.actions.enter(event as never)).toMatchObject({ status: 400 });
+			}
+		}
+		expect(await readStates()).toEqual([]);
+	});
+
+	it('stops an Impossible Wordle game before the state is too large', async () => {
+		const guesses = Array(499).fill('brick');
+		await saveRaw('wordle-impossible', IMPOSSIBLE_KEY, {
+			version: 1,
+			id: crypto.randomUUID(),
+			startTime: 1,
+			endTime: null,
+			guesses,
+			answers: Array(499).fill('_____')
+		});
+		expect(await impossible.actions.enter(guess('brick'))).toBeUndefined();
+		expect(await impossible.actions.enter(guess('brick'))).toMatchObject({ status: 400 });
+		expect((await loadImpossible()).guesses).toHaveLength(500);
 	});
 });

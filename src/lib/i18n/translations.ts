@@ -36,6 +36,8 @@ export const translations: Record<Locale, Record<string, string>> = {
 			'Here is all the information we gathered based on your visits and preferences to help deliver a tailored experience.',
 		'about.consentNote':
 			'Note: You have not provided analytics consent, so your exact environment and network data (like location and detailed browser stats) are not stored on our servers.',
+		'about.noData':
+			'The app stores no data about you. It stores data only after you save a choice or play a game.',
 		'about.functionalPreferences': 'Functional Preferences',
 		'about.darkMode': 'Dark Mode',
 		'about.locale': 'Locale',
@@ -130,6 +132,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.toggleDarkMode': 'Toggle dark mode',
 		'common.wordLength': 'Word length',
 		'common.retry': 'Try again',
+		'common.tooManyRequests': 'Too many requests. Wait a moment and try again.',
 
 		// Word list download
 		'wordList.loading': 'Downloading the word list...',
@@ -139,6 +142,8 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'pinpoint.subtitle': 'Guess the word. A new clue reveals after every wrong answer.',
 		'pinpoint.generating': 'Generating a new puzzle…',
 		'pinpoint.generationError': 'The puzzle could not be generated. Please try again.',
+		'pinpoint.queueFull':
+			'Many players are waiting for a puzzle now. Please try again in a few minutes.',
 		'pinpoint.welcomeDesc':
 			'Each round, the AI generates a secret word. You get up to 5 clues — one revealed per wrong guess. Can you guess it from the first clue?',
 		'pinpoint.startGame': 'Start Game',
@@ -326,6 +331,8 @@ export const translations: Record<Locale, Record<string, string>> = {
 			'Here is all the information we gathered based on your visits and preferences to help deliver a tailored experience.',
 		'about.consentNote':
 			'Note: You have not provided analytics consent, so your exact environment and network data (like location and detailed browser stats) are not stored on our servers.',
+		'about.noData':
+			'The app stores no data about you. It stores data only after you save a choice or play a game.',
 		'about.functionalPreferences': 'Functional Preferences',
 		'about.darkMode': 'Dark Mode',
 		'about.locale': 'Locale',
@@ -420,6 +427,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.toggleDarkMode': 'Toggle dark mode',
 		'common.wordLength': 'Word length',
 		'common.retry': 'Try again',
+		'common.tooManyRequests': 'Too many requests. Wait a moment and try again.',
 
 		// Word list download
 		'wordList.loading': 'Downloading the word list...',
@@ -429,6 +437,8 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'pinpoint.subtitle': 'Guess the word. A new clue reveals after every wrong answer.',
 		'pinpoint.generating': 'Generating a new puzzle…',
 		'pinpoint.generationError': 'The puzzle could not be generated. Please try again.',
+		'pinpoint.queueFull':
+			'Many players are waiting for a puzzle now. Please try again in a few minutes.',
 		'pinpoint.welcomeDesc':
 			'Each round, the AI generates a secret word. You get up to 5 clues — one revealed per wrong guess. Can you guess it from the first clue?',
 		'pinpoint.startGame': 'Start Game',
@@ -616,6 +626,8 @@ export const translations: Record<Locale, Record<string, string>> = {
 			'Hier is alle informatie die wij verzameld hebben op basis van je bezoeken en voorkeuren, om een zo goed mogelijke ervaring te bieden.',
 		'about.consentNote':
 			'Let op: Je hebt geen toestemming voor analyses gegeven, dus we slaan je netwerk- en omgevingsdata (zoals je locatie en browser statistieken) niet op onze servers op.',
+		'about.noData':
+			'De app bewaart geen gegevens over je. Dat gebeurt pas nadat je een keuze opslaat of een spel speelt.',
 		'about.functionalPreferences': 'Functionele Voorkeuren',
 		'about.darkMode': 'Donkere Modus',
 		'about.locale': 'Lokalisatie',
@@ -711,6 +723,7 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'common.toggleDarkMode': 'Donkere modus in- of uitschakelen',
 		'common.wordLength': 'Woordlengte',
 		'common.retry': 'Probeer opnieuw',
+		'common.tooManyRequests': 'Te veel verzoeken. Wacht even en probeer het opnieuw.',
 
 		// Word list download
 		'wordList.loading': 'De woordenlijst wordt gedownload...',
@@ -721,6 +734,8 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'pinpoint.subtitle': 'Raad het woord. Een nieuwe aanwijzing verschijnt na elk fout antwoord.',
 		'pinpoint.generating': 'Nieuw puzzel genereren…',
 		'pinpoint.generationError': 'De puzzel kon niet worden gegenereerd. Probeer het opnieuw.',
+		'pinpoint.queueFull':
+			'Er wachten nu veel spelers op een puzzel. Probeer het over een paar minuten opnieuw.',
 		'pinpoint.welcomeDesc':
 			'Elke ronde genereert de AI een geheim woord. Je krijgt maximaal 5 aanwijzingen — één per fout antwoord. Kun je het raden van de eerste aanwijzing?',
 		'pinpoint.startGame': 'Start Spel',

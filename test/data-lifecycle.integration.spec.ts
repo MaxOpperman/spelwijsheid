@@ -29,7 +29,7 @@ const { DATA_RETENTION_DAYS, INACTIVE_USER_DAYS, PINPOINT_LIFETIME_MS } =
 const consentRoute = await import('../src/routes/api/consent/+server');
 const deviceRoute = await import('../src/routes/api/device/+server');
 const userRoute = await import('../src/routes/api/user/+server');
-const pinpoint = await import('../src/routes/pinpoint/game-store');
+const pinpoint = await import('../src/routes/pinpoint/generation');
 
 const DAY_MS = 86_400_000;
 
@@ -341,7 +341,8 @@ describe('DELETE /api/user', () => {
 			await saveGame(id, 'pinpoint');
 			await db.insert(gameResults).values({ userId: id, game: 'wordle', won: true });
 		}
-		pinpoint.setGenerationState(user.id, 'failed');
+		pinpoint.startGeneration(user.id, () => Promise.reject(new Error('no puzzle')));
+		await vi.waitFor(() => expect(pinpoint.getGenerationState(user.id)).toBe('failed'));
 
 		const { event, deleted } = requestEvent(user.id, user);
 		const response = await userRoute.DELETE(event);

@@ -25,8 +25,20 @@ describe('application container', () => {
 		);
 	});
 
-	it('has a health check that does not add users to the database', () => {
-		// The server sends files in `static` without the request hook, which adds a user.
+	it('starts with the script that adds the security headers', () => {
+		expect(productionStage).toContain('node scripts/server.js');
+		expect(productionStage).toContain('COPY scripts ./scripts');
+	});
+
+	it('accepts the forms of a local installation, and limits the request size', () => {
+		const service = serviceOf('spelwijsheid');
+		expect(service).toContain('ORIGIN=${ORIGIN:-http://localhost:${HOST_PORT:-3000}}');
+		expect(service).toContain('BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT:-64K}');
+		expect(service).toContain('ADDRESS_HEADER=${ADDRESS_HEADER:-}');
+	});
+
+	it('has a health check that does not use the database', () => {
+		// The server sends files in `static` without the request hook, which reads the user.
 		const [, path] = /http:\/\/127\.0\.0\.1:3000\/([^']+)'/.exec(serviceOf('spelwijsheid'))!;
 		expect(readFileSync(`static/${path}`, 'utf-8')).not.toBe('');
 	});

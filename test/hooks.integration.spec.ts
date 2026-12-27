@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
 
@@ -9,6 +10,7 @@ const { environment } = vi.hoisted(() => ({ environment: { building: false, dev:
 vi.mock('$lib/server/db', () => ({ db: dbProxy }));
 vi.mock('../src/lib/server/db', () => ({ db: dbProxy }));
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
+vi.mock('$app/paths', () => ({ base: '' }));
 vi.mock('$app/environment', () => ({
 	get building() {
 		return environment.building;
@@ -18,8 +20,9 @@ vi.mock('$app/environment', () => ({
 	}
 }));
 
-const { handle, init } = await import('../src/hooks.server');
+const { handle, handleError, init } = await import('../src/hooks.server');
 const store = await import('../src/lib/server/user');
+const { WRITE_LIMITS } = await import('../src/lib/server/rate-limit');
 const { setConsent } = await import('../src/lib/server/data-lifecycle');
 const { RETENTION_INTERVAL_MS, startRetentionSchedule } =
 	await import('../src/lib/server/retention-schedule');
@@ -41,13 +44,24 @@ beforeEach(async () => {
 	await client.exec('TRUNCATE TABLE users, identities CASCADE;');
 });
 
-function request(path: string, uid?: string, routeId: string | null = null) {
+interface RequestOptions {
+	method?: string;
+	address?: string;
+	headers?: HeadersInit;
+}
+
+function request(
+	path: string,
+	uid?: string,
+	routeId: string | null = null,
+	{ method, address = '203.0.113.7', headers }: RequestOptions = {}
+) {
 	const cookies = new Map<string, string>(uid ? [['uid', uid]] : []);
 	const event = {
 		url: new URL(`http://localhost${path}`),
 		route: { id: routeId },
-		request: new Request(`http://localhost${path}`),
-		getClientAddress: () => '203.0.113.7',
+		request: new Request(`http://localhost${path}`, { method, headers }),
+		getClientAddress: () => address,
 		cookies: {
 			get: (name: string) => cookies.get(name),
 			set: (name: string, value: string) => cookies.set(name, value)
@@ -55,20 +69,75 @@ function request(path: string, uid?: string, routeId: string | null = null) {
 		locals: {} as App.Locals
 	};
 	const resolve = vi.fn(async () => new Response('page'));
-	return { event, cookies, resolve, run: () => handle({ event, resolve } as never) };
+	return { event, cookies, resolve, run: async () => handle({ event, resolve } as never) };
 }
 
 describe('handle', () => {
-	it('starts a session for a new visitor and stores no analytics data', async () => {
+	const countUsers = async () => (await client.query('SELECT id FROM users')).rows.length;
+
+	it('gives a new visitor no user and no cookie', async () => {
 		const { event, cookies, run } = request('/');
 
 		const response = await run();
 
 		expect(await response.text()).toBe('page');
 		expect(response.headers.get('accept-ch')).toContain('Sec-CH-UA-Arch');
-		expect(cookies.get('uid')).toBe(event.locals.uid);
-		expect(cookies.get('theme')).toBe('light');
-		expect((await store.getOrCreateUser(event.locals.uid)).ip).toBeNull();
+		expect(event.locals.uid).toMatch(/^[0-9a-f-]{36}$/);
+		expect(event.locals.user).toBeUndefined();
+		expect(cookies.size).toBe(0);
+		expect(await countUsers()).toBe(0);
+	});
+
+	it('does not add users for 100 requests for unknown paths', async () => {
+		for (let i = 0; i < 100; i += 1) {
+			const uid = [undefined, crypto.randomUUID(), "x'; DROP TABLE users; --"][i % 3];
+			expect((await request(`/unknown/${i}`, uid).run()).status).toBe(200);
+		}
+		expect(await countUsers()).toBe(0);
+	});
+
+	it('does not use a malformed cookie, but keeps an unknown UUID', async () => {
+		const malformed = request('/', 'abc');
+		await malformed.run();
+		expect(malformed.event.locals.uid).not.toBe('abc');
+		// Simultaneous requests of a visitor whose user was deleted then add only one user.
+		const unknown = request('/', crypto.randomUUID());
+		await unknown.run();
+		expect(unknown.event.locals.uid).toBe(unknown.cookies.get('uid'));
+	});
+
+	it('continues an existing session, and changes no theme without a choice', async () => {
+		const user = await store.getOrCreateUser(undefined);
+		const { event, cookies, run } = request('/', user.id);
+		await run();
+		expect(event.locals).toMatchObject({ uid: user.id, user: { id: user.id } });
+		expect(cookies.get('uid')).toBe(user.id);
+		expect(cookies.has('theme')).toBe(false);
+
+		const second = request('/', user.id);
+		second.cookies.set('theme', 'dark');
+		await second.run();
+		expect(second.cookies.get('theme')).toBe('light');
+	});
+
+	it.each([
+		['a page', '/', null],
+		['a scanner path', '/.env', null],
+		['a word list', '/api/word-lists/a', '/api/word-lists/[name]/[locale]/[version]']
+	])('adds the security headers to %s', async (_name, path, route) => {
+		const { headers } = await request(path, undefined, route).run();
+		expect(headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+		expect(headers.get('x-content-type-options')).toBe('nosniff');
+		expect(headers.get('x-frame-options')).toBe('DENY');
+		expect(headers.get('referrer-policy')).not.toBeNull();
+		expect(headers.get('permissions-policy')).not.toBeNull();
+	});
+
+	it('keeps the policy that SvelteKit made for a page', async () => {
+		const { resolve, run } = request('/');
+		const headers = { 'content-security-policy': "script-src 'self'" };
+		resolve.mockResolvedValue(new Response('page', { headers }));
+		expect((await run()).headers.get('content-security-policy')).toBe("script-src 'self'");
 	});
 
 	it('captures analytics data for a visitor with consent', async () => {
@@ -130,6 +199,118 @@ describe('handle', () => {
 		const { cookies, run } = request('/');
 		expect(await (await run()).text()).toBe('page');
 		expect(cookies.size).toBe(0);
+	});
+});
+
+describe('write limits', () => {
+	const write = (uid: string | undefined, address: string, headers?: HeadersInit) =>
+		request('/api/preferences', uid, null, { method: 'POST', address, headers }).run();
+
+	/** Send requests until the limit, and return the rejected response. */
+	async function exceed(send: (i: number) => Promise<Response>, maximum: number) {
+		for (let i = 0; i <= maximum; i += 1) {
+			const response = await send(i);
+			if (response.status === 429) return { response, accepted: i };
+		}
+		throw new Error('There is no limit.');
+	}
+
+	beforeEach(() => {
+		// The time does not continue, so the limits do not recover during a test.
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('limits one session, but not a second visitor with the same address', async () => {
+		const [first, second] = [
+			await store.getOrCreateUser(undefined),
+			await store.getOrCreateUser(undefined)
+		];
+		const { response, accepted } = await exceed(() => write(first.id, '192.0.2.1'), 500);
+		expect(accepted).toBe(WRITE_LIMITS.session.burst);
+		expect(response.headers.get('retry-after')).toBe('1');
+		expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+		expect((await write(second.id, '192.0.2.1')).status).toBe(200);
+		expect((await request('/', first.id).run()).status).toBe(200);
+
+		vi.setSystemTime(Date.now() + 1000);
+		expect((await write(first.id, '192.0.2.1')).status).toBe(200);
+	});
+
+	it('gives a form an action result', async () => {
+		const { id } = await store.getOrCreateUser(undefined);
+		const headers = { 'x-sveltekit-action': 'true' };
+		const { response } = await exceed(() => write(id, '192.0.2.2', headers), 500);
+		expect(await response.json()).toEqual({ type: 'failure', status: 429 });
+	});
+
+	it('limits new visitors by address, also with new cookies', async () => {
+		const send = (i: number) => write(i % 2 ? crypto.randomUUID() : undefined, '192.0.2.3');
+		const { accepted } = await exceed(send, 500);
+		expect(accepted).toBe(WRITE_LIMITS.newSession.burst);
+		expect((await write(undefined, '192.0.2.4')).status).toBe(200);
+		const { id } = await store.getOrCreateUser(undefined);
+		expect((await write(id, '192.0.2.3')).status).toBe(200);
+	});
+
+	it('limits all writes of one address before it uses the database', async () => {
+		setReal({});
+		const send = (i: number) =>
+			write(undefined, `2001:db8:0:1::${(i % 5000).toString(16)}`).catch(
+				() => new Response('no database')
+			);
+		const { accepted } = await exceed(send, 5000);
+		// The limit for new visitors is lower.
+		expect(accepted).toBe(WRITE_LIMITS.newSession.burst);
+		const users = Array.from({ length: 20 }, () => crypto.randomUUID());
+		const known = (i: number) =>
+			write(users[i % 20], '2001:db8:0:1::1').catch(() => new Response('no database'));
+		// The rejected request also counted for the address.
+		const used = accepted + 1;
+		expect((await exceed(known, 5000)).accepted).toBe(WRITE_LIMITS.address.burst - used);
+	});
+
+	it('permits the saves of long games', async () => {
+		const players = [];
+		for (let i = 0; i < 10; i += 1) players.push((await store.getOrCreateUser(undefined)).id);
+		for (let second = 0; second < 150; second += 1) {
+			vi.setSystemTime(Date.now() + 1000);
+			for (const id of players) {
+				expect((await write(id, '192.0.2.5')).status).toBe(200);
+				expect((await write(id, '192.0.2.5')).status).toBe(200);
+			}
+		}
+	});
+});
+
+describe('handleError', () => {
+	const report = (error: unknown, status: number) =>
+		handleError({ error, status, event: request('/wordle').event, message: '' } as never);
+
+	it('logs an error without the values of the request', () => {
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const cause = Object.assign(new Error('Key (id)=(secret)'), { code: '23505' });
+		report(new DrizzleQueryError('insert into users values ($1)', ['secret'], cause), 500);
+		const text = String(log.mock.calls[0]);
+		expect(text).toContain('[500] GET /wordle');
+		expect(text).toContain('insert into users');
+		expect(text).toContain('23505');
+		expect(text).toContain('hooks.integration.spec');
+		expect(text).not.toContain('secret');
+	});
+
+	it('logs the full error only during development, and a client error in one line', () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		environment.dev = true;
+		const problem = new TypeError('details');
+		report(problem, 500);
+		expect(error).toHaveBeenCalledWith('[500] GET /wordle', problem);
+		report(problem, 404);
+		expect(warn).toHaveBeenCalledWith('[404] GET /wordle');
 	});
 });
 

@@ -98,6 +98,7 @@
 	}
 
 	function flushGameToServer() {
+		saveTimer = undefined;
 		if (!browser || !gameId) return;
 
 		const gameState = {
@@ -118,9 +119,16 @@
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify(gameState)
-		}).catch(() => {
-			/* best-effort */
-		});
+		})
+			.then(({ status, headers }) => {
+				// Above the write limit: save the last state again, if no newer save waits.
+				if (status !== 429 || saveTimer) return;
+				const delay = Number(headers.get('retry-after')) || 1;
+				saveTimer = setTimeout(flushGameToServer, delay * 1000);
+			})
+			.catch(() => {
+				/* best-effort */
+			});
 	}
 
 	async function loadGameFromServer() {

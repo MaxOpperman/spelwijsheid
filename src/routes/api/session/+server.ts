@@ -1,17 +1,34 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getEffectivePreferences } from '$lib/server/user';
+import { getChosenTheme } from '$lib/server/visitor';
+
+/** The state of a visitor who has no user in the database. */
+const NEW_VISITOR = {
+	known: false,
+	darkMode: null,
+	locale: null,
+	timezone: null,
+	reducedMotion: false,
+	highContrast: false,
+	soundEnabled: true,
+	onboardingCompleted: false,
+	consentDecided: false,
+	consentFunctional: false,
+	consentAnalytics: false
+};
 
 /**
- * Lightweight session bootstrap. Hitting this dynamic endpoint guarantees the
- * `uid` cookie is created (via hooks.server.ts) even when the visited page was
- * prerendered. Returns the current preferences/consent state for the client.
+ * Get the current preferences and the consent state for the client. A prerendered
+ * page has no such data. This route does not create a user.
  */
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, cookies }) => {
 	const u = locals.user;
+	if (!u) return json(NEW_VISITOR);
 	// Merge in shared preferences from a strong cross-device match, if any.
 	const prefs = await getEffectivePreferences(u);
 	return json({
-		darkMode: prefs.darkMode,
+		known: true,
+		darkMode: getChosenTheme(prefs.darkMode, cookies),
 		locale: prefs.locale,
 		timezone: u.timezone,
 		reducedMotion: prefs.reducedMotion,

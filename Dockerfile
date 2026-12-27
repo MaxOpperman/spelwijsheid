@@ -62,5 +62,6 @@ EXPOSE 3000
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# Run database migrations, refresh the GeoLite2 database, then start the server
-CMD ["sh", "-c", "node scripts/migrate.js && node scripts/download-geoip.js && node build/index.js"]
+# Run database migrations, refresh the GeoLite2 database, then start the server.
+# scripts/server.js starts build/index.js and adds the security headers to all files.
+CMD ["sh", "-c", "node scripts/migrate.js && node scripts/download-geoip.js && node scripts/server.js"]

@@ -7,7 +7,7 @@ vi.mock('$env/dynamic/private', () => ({ env: {} }));
 // Prevent maxmind from touching the real filesystem during the top-level import.
 vi.mock('maxmind', () => ({ default: { open: vi.fn() } }));
 
-const { parseUserAgent, getClientIp, parseClientHints, computeFingerprint } =
+const { parseUserAgent, parseClientHints, computeFingerprint } =
 	await import('../src/lib/server/analytics');
 
 describe('parseUserAgent', () => {
@@ -46,37 +46,6 @@ describe('parseUserAgent', () => {
 		const info = parseUserAgent(ua);
 		expect(info.os).toBe('iOS');
 		expect(info.browser).toContain('Safari');
-	});
-});
-
-describe('getClientIp', () => {
-	it('uses the first entry of x-forwarded-for', () => {
-		const headers = new Headers({ 'x-forwarded-for': '203.0.113.7, 70.41.3.18, 150.172.238.178' });
-		expect(getClientIp(headers, () => '10.0.0.1')).toBe('203.0.113.7');
-	});
-
-	it('trims whitespace around the forwarded IP', () => {
-		const headers = new Headers({ 'x-forwarded-for': '  198.51.100.5  ' });
-		expect(getClientIp(headers, () => '10.0.0.1')).toBe('198.51.100.5');
-	});
-
-	it('falls back to x-real-ip when no forwarded header is present', () => {
-		const headers = new Headers({ 'x-real-ip': '198.51.100.23' });
-		expect(getClientIp(headers, () => '10.0.0.1')).toBe('198.51.100.23');
-	});
-
-	it('falls back to getClientAddress when no proxy headers are present', () => {
-		const headers = new Headers();
-		expect(getClientIp(headers, () => '192.0.2.44')).toBe('192.0.2.44');
-	});
-
-	it('returns null when getClientAddress throws', () => {
-		const headers = new Headers();
-		expect(
-			getClientIp(headers, () => {
-				throw new Error('no address');
-			})
-		).toBeNull();
 	});
 });
 

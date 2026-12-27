@@ -25,6 +25,26 @@ if [[ -n "${HOST_PORT:-}" && ! "$HOST_PORT" =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}:)?[
     exit 2
 fi
 
+# The Compose file has a default origin for local development. With an incorrect origin,
+# the application rejects all forms.
+if [[ ! "${ORIGIN:-}" =~ ^https?://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$ ]]; then
+    echo "ORIGIN is empty or is not an address such as https://example.com. See 'Public address' in README.md." >&2
+    exit 2
+fi
+
+# An empty value selects the default of the Compose file.
+check_optional() {
+    if [[ -n "${!1:-}" && ! "${!1}" =~ $2 ]]; then
+        echo "$1 is not valid." >&2
+        exit 2
+    fi
+}
+check_optional BODY_SIZE_LIMIT '^[1-9][0-9]{0,8}[KM]?$'
+check_optional ADDRESS_HEADER '^[A-Za-z0-9-]{1,64}$'
+check_optional XFF_DEPTH '^[1-9][0-9]?$'
+check_optional PINPOINT_MAX_CONCURRENT '^[1-9][0-9]?$'
+check_optional PINPOINT_MAX_QUEUE '^[0-9]{1,4}$'
+
 # The Compose file has a published default password for local development.
 if [[ -z "${POSTGRES_PASSWORD:-}" || "$POSTGRES_PASSWORD" == "spelwijsheid_password" ]]; then
     echo "POSTGRES_PASSWORD is empty or has the default value. See 'Database password' in README.md." >&2

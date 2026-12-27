@@ -55,3 +55,11 @@ jobs:
           fi
           test "$("${compose[@]}" exec -T spelwijsheid id -u)" = 1000
           "${compose[@]}" exec -T spelwijsheid sh -c 'echo new > /app/geoip/old.mmdb && touch /app/geoip/new.mmdb'
+
+      # The Compose file contains the origin and the start command, thus only this shows that they agree.
+      - name: Submit a Wordle guess over local HTTP
+        run: |
+          curl -fsS -D headers.txt -o reply.json -H 'Origin: http://localhost:3000' -H 'x-sveltekit-action: true' \
+            -F guess=crane 'http://localhost:3000/wordle?/enter'
+          grep '"type":"success"' reply.json
+          grep -i '^content-security-policy:' headers.txt

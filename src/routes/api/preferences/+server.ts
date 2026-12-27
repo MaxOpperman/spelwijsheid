@@ -1,22 +1,18 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { updatePreferences } from '$lib/server/user';
+import { parsePreferences } from '$lib/server/preferences';
+import { readJson } from '$lib/server/request-body';
 import { THEME_COOKIE, themeCookieOptions } from '$lib/server/session';
+import { updatePreferences } from '$lib/server/user';
+import { ensureUser } from '$lib/server/visitor';
 
-export const POST: RequestHandler = async ({ request, locals, cookies }) => {
-	const body = await request.json().catch(() => ({}));
+export const POST: RequestHandler = async (event) => {
+	const patch = parsePreferences(await readJson(event.request));
+	if (!patch) return json({ ok: false }, { status: 400 });
 
-	await updatePreferences(locals.uid, {
-		darkMode: body.darkMode,
-		locale: body.locale,
-		timezone: body.timezone,
-		reducedMotion: body.reducedMotion,
-		highContrast: body.highContrast,
-		soundEnabled: body.soundEnabled,
-		onboardingCompleted: body.onboardingCompleted
-	});
+	await updatePreferences(await ensureUser(event), patch);
 
-	if (typeof body.darkMode === 'boolean') {
-		cookies.set(THEME_COOKIE, body.darkMode ? 'dark' : 'light', themeCookieOptions);
+	if (patch.darkMode !== undefined) {
+		event.cookies.set(THEME_COOKIE, patch.darkMode ? 'dark' : 'light', themeCookieOptions);
 	}
 
 	return json({ ok: true });
