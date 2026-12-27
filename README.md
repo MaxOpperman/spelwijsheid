@@ -27,9 +27,12 @@ Game state (progress, statistics, saved games) is maintained separately per loca
 
 Player progress, preferences and statistics are persisted **server-side in PostgreSQL** (via [Drizzle ORM](https://orm.drizzle.team/) + `pg`). Each visitor is identified by a random UUID stored in an `httpOnly` cookie; the session is bootstrapped client-side through `/api/session`.
 
-- **Consent-first analytics** — a cookie-consent banner is shown to new visitors. Only functional storage is enabled by default; optional analytics (device/browser info and coarse geolocation) are stored only after the visitor opts in.
-- **Cross-device linking** — with analytics consent, instances (different browsers, devices or cookie resets) that look like the same person are heuristically grouped under a shared identity for analytics and to sync preferences. Matching uses a salted device fingerprint (strong) or the same IP plus matching OS/browser/device type (weak); preferences propagate only on strong matches. Withdrawing analytics consent immediately unlinks the instance.
-- **Geolocation** — IP addresses are resolved to a coarse location using MaxMind's [GeoLite2-City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) database. The database is auto-downloaded at container startup by `scripts/download-geoip.js` when MaxMind credentials are provided; without credentials, location fields simply stay empty.
+- **Consent-first analytics** — a cookie-consent banner is shown to new visitors. Only functional storage is enabled by default: preferences, game progress, results and play streaks. Optional analytics are stored only after the visitor opts in: visits, referrer, IP address, internet provider, country, region, and browser and device information. The single list of analytics fields is `ANALYTICS_FIELDS` in `src/lib/server/analytics-fields.ts`. Each analytics write checks the consent in its own SQL statement.
+- **Withdrawal and deletion** — on `/about/you`, a visitor can change the consent at any time. Withdrawal deletes all analytics data immediately. A visitor can also delete the user row, game states, results and session.
+- **Retention** — the server deletes analytics data 365 days after the consent decision. The consent then ends, and the banner asks again. The server also deletes a user that has no analytics consent, no saved game and no result after 30 days without a visit, and it deletes identities without members. See [Retention task](#retention-task).
+- **No third parties** — the app hosts its fonts, icons and flags. The browser sends no request to a different host.
+- **Cross-device linking** — with analytics consent, instances (different browsers, devices or cookie resets) that look like the same person are heuristically grouped under a shared identity for analytics and to sync preferences. Matching uses a salted device fingerprint (strong) or the same IP plus matching OS/browser/device type (weak); preferences propagate only on strong matches. Withdrawing analytics consent immediately unlinks the instance. In production, the app does not calculate fingerprints if `FINGERPRINT_SALT` is empty or has a public default value. It then logs one warning.
+- **Geolocation** — IP addresses are resolved to a country and a region using MaxMind's [GeoLite2-City](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) database. The database is auto-downloaded at container startup by `scripts/download-geoip.js` when MaxMind credentials are provided; without credentials, location fields simply stay empty. The app does not read or store the city, postal code or coordinates.
 - **Migrations** — the schema lives in `src/lib/server/db/schema.ts`; SQL migrations are generated into `./drizzle` and applied at startup by `scripts/migrate.js`.
 
 ## Svelte
@@ -61,16 +64,16 @@ Copy the example file and adjust the values:
 cp .env.example .env
 ```
 
-| Variable              | Required | Default                         | Description                                                                                               |
-| --------------------- | -------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | Yes      | –                               | PostgreSQL connection string used by the server-side user store.                                          |
-| `DATABASE_POOL_MAX`   | No       | `pg` default (10)               | Optional cap on the connection-pool size. Used by the E2E harness (set to `1`).                           |
-| `MAXMIND_ACCOUNT_ID`  | No       | –                               | MaxMind account ID; enables auto-download of the GeoLite2 database.                                       |
-| `MAXMIND_LICENSE_KEY` | No       | –                               | MaxMind license key. Leave blank to disable geolocation.                                                  |
-| `GEOIP_DB_PATH`       | No       | `/app/geoip/GeoLite2-City.mmdb` | Path where the GeoLite2 database is read/written. Set a writable local path for non-Docker runs.          |
-| `FINGERPRINT_SALT`    | No       | `spelwijsheid-fp`               | Secret salt for device fingerprints used to group a person's instances. Set a random value in production. |
-| `OLLAMA_API_URL`      | No       | `http://localhost:11434`        | Base URL of the Ollama API (used by AI-powered games).                                                    |
-| `OLLAMA_MODEL`        | No       | `gpt-oss`                       | Ollama model used for generation.                                                                         |
+| Variable              | Required | Default                               | Description                                                                                                                            |
+| --------------------- | -------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | Yes      | –                                     | PostgreSQL connection string used by the server-side user store.                                                                       |
+| `DATABASE_POOL_MAX`   | No       | `pg` default (10)                     | Optional cap on the connection-pool size. Used by the E2E harness (set to `1`).                                                        |
+| `MAXMIND_ACCOUNT_ID`  | No       | –                                     | MaxMind account ID; enables auto-download of the GeoLite2 database.                                                                    |
+| `MAXMIND_LICENSE_KEY` | No       | –                                     | MaxMind license key. Leave blank to disable geolocation.                                                                               |
+| `GEOIP_DB_PATH`       | No       | `/app/geoip/GeoLite2-City.mmdb`       | Path where the GeoLite2 database is read/written. Set a writable local path for non-Docker runs.                                       |
+| `FINGERPRINT_SALT`    | No       | `spelwijsheid-fp` (not in production) | Secret salt for device fingerprints used to group a person's instances. Without a secret value, production calculates no fingerprints. |
+| `OLLAMA_API_URL`      | No       | `http://localhost:11434`              | Base URL of the Ollama API (used by AI-powered games).                                                                                 |
+| `OLLAMA_MODEL`        | No       | `gpt-oss`                             | Ollama model used for generation.                                                                                                      |
 
 ### 3. Start a PostgreSQL database
 
@@ -235,6 +238,15 @@ The compose stack also starts a `postgres:17-alpine` database (with a persistent
 The application runs as the `node` user (1000), without root privileges. The `geoip-permissions` service starts first, gives the files in the `geoip-data` volume to this user, and stops. Thus a volume from an earlier version needs no manual step.
 
 The Compose file has a published default database password. Use it only on your own computer. For all other use, see [Database password](#database-password).
+
+### Retention task
+
+The Node process of the app runs the retention task when the production server starts, and then every 12 hours. It needs no cron job, extra container or variable. Each run writes one line with the number of deleted records to the log, for example `Retention task: 2 expired, 5 inactive, 1 empty identities.`
+
+- The task is in `src/lib/server/data-lifecycle.ts`. `init` in `src/hooks.server.ts` starts it.
+- It does not start during the build, the unit tests, `pnpm dev` or the e2e tests. `pnpm preview` and `node build/index.js` start it.
+- Each step selects only the rows that break a rule, so it is safe to run it many times or in more than one process.
+- If a run fails, the app writes an error to the log and tries again at the next interval.
 
 ### Self-Hosted with GitHub Actions
 

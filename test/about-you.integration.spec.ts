@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
-import type { User } from '../src/lib/server/db/schema';
+import { eq } from 'drizzle-orm';
+import { users, type User } from '../src/lib/server/db/schema';
 import { createMigratedDb } from './helpers/db';
 import { createDbProxy } from './helpers/db-mock';
 
@@ -16,11 +17,11 @@ const { load } = await import('../src/routes/about/you/+page.server');
 const SHARED_IP = '203.0.113.7';
 
 let client: PGlite;
+let db: Awaited<ReturnType<typeof createMigratedDb>>['db'];
 
 beforeAll(async () => {
-	const created = await createMigratedDb();
-	client = created.client;
-	setReal(created.db);
+	({ client, db } = await createMigratedDb());
+	setReal(db);
 });
 
 afterAll(async () => {
@@ -33,12 +34,10 @@ beforeEach(async () => {
 
 async function createVisitor(patch: Partial<User> = {}): Promise<User> {
 	const user = await store.getOrCreateUser(undefined);
-	await store.updateUser(user.id, {
-		consentAnalytics: true,
-		ip: SHARED_IP,
-		lastActiveAt: new Date(),
-		...patch
-	});
+	await db
+		.update(users)
+		.set({ consentAnalytics: true, ip: SHARED_IP, lastActiveAt: new Date(), ...patch })
+		.where(eq(users.id, user.id));
 	return store.getOrCreateUser(user.id);
 }
 

@@ -12,12 +12,10 @@ export const prerender = false;
  * reach the browser outside that `httpOnly` cookie.
  */
 const PROFILE_FIELDS = [
-	'accuracyRadius',
 	'asn',
 	'browser',
 	'browserFullVersion',
 	'browserVersion',
-	'city',
 	'colorDepth',
 	'colorScheme',
 	'connectionDownlink',
@@ -36,7 +34,6 @@ const PROFILE_FIELDS = [
 	'currentStreak',
 	'darkMode',
 	'dataRetentionExpiresAt',
-	'deletedAt',
 	'deviceMemory',
 	'deviceModel',
 	'deviceType',
@@ -44,7 +41,6 @@ const PROFILE_FIELDS = [
 	'dpr',
 	'euMember',
 	'fingerprintHash',
-	'geoTimezone',
 	'highContrast',
 	'hoverNone',
 	'identityId',
@@ -54,17 +50,14 @@ const PROFILE_FIELDS = [
 	'lastActiveAt',
 	'lastSeen',
 	'lastStreakDate',
-	'latitude',
 	'locale',
 	'longestStreak',
-	'longitude',
 	'matchConfidence',
 	'onboardingCompleted',
 	'os',
 	'osPlatformVersion',
 	'osVersion',
 	'pointerCoarse',
-	'postalCode',
 	'reducedMotion',
 	'referrer',
 	'region',
@@ -73,7 +66,6 @@ const PROFILE_FIELDS = [
 	'screenH',
 	'screenW',
 	'soundEnabled',
-	'subregion',
 	'timezone',
 	'viewportH',
 	'viewportW',
@@ -125,7 +117,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 				and(
 					ne(users.id, user.id),
 					eq(users.consentAnalytics, true),
-					isNull(users.deletedAt),
 					gte(users.lastActiveAt, thirtyDaysAgo),
 					// Exclude sessions already merged into the same identity.
 					user.identityId
