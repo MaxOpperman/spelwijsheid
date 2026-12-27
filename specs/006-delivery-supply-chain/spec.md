@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Validated: 2026-12-24. The repository part of FR-001 to FR-004 is implemented. FR-005 to FR-010 and the maintainer actions are open. See "Validation". Priority: P1 for FR-001 to FR-004. P2 for the other requirements. Created: 2026-12-23.
+Partially complete. Validated: 2026-12-24. FR-001 to FR-010 are implemented in the repository. The Docker checks, a real deployment, and the maintainer actions are open. See "Validation". Priority: P1 for FR-001 to FR-004. P2 for the other requirements. Created: 2026-12-23.
 
 ## Context
 
@@ -10,7 +10,7 @@ GitHub Actions builds the image, and a self-hosted runner deploys it. The workfl
 
 ### Evidence
 
-This evidence shows the state on 2026-12-23, before the changes for FR-001 to FR-004.
+This evidence shows the state on 2026-12-23, before the changes for this specification.
 
 - **The Docker ignore file has a wrong name.** The file is `..dockerignore`. Docker reads `.dockerignore`. Thus `COPY . .` copies `.git`, a local `.env`, and `node_modules` into the build stage. The final image copies only `build`, but the builder layers and caches can contain secrets.
 - **The production audit gives a false result.** `pnpm audit --prod` reports no vulnerabilities. `pnpm audit` reports 16: 5 high, 6 moderate, and 5 low. `@sveltejs/kit` and `devalue` are `devDependencies`, but the build bundles them into the server.
@@ -54,6 +54,9 @@ As a maintainer, I can deploy an earlier commit without a rebuild.
 - Decision (2026-12-24): FR-003 applies independently of the current repository setting. The available token cannot read the setting (HTTP 403), thus its value is unknown. `runner/README.md` gives the exact setting, and the maintainer confirms it in the pull request review.
 - [NEEDS CLARIFICATION: Did a person build an image locally with a real `.env` and share the builder cache?] If so, replace the secrets in that file.
 
+- Decision (2026-12-24): The deploy command enforces FR-007. The Compose file keeps the default password, because local development uses the same file. The maintainer confirms this in the pull request review.
+- Decision (2026-12-24): A failed health check stops the deployment and does not start the previous image automatically, because a rollback does not undo a database migration. The maintainer confirms this in the pull request review.
+
 ## Non-Goals
 
 - Do not change the hosting provider.
@@ -72,19 +75,21 @@ As a maintainer, I can deploy an earlier commit without a rebuild.
 
 Validated on 2026-12-24. Docker, `sudo`, and `visudo` were not available. No image was built, and no deployment was done.
 
-| Acceptance criterion                                         | Result  | Evidence                                                                                                                                                                                                                  |
-| ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A `.env` file is not present in the builder stage            | Partial | `test/docker-context.spec.ts` applies the `.dockerignore` patterns to `.env`, `.git`, `node_modules`, and all paths that the Dockerfiles copy. Not verified in a Docker build.                                            |
-| The audit check fails for a known vulnerable bundled package | Not met | FR-005 is open.                                                                                                                                                                                                           |
-| The application container does not run as root               | Not met | FR-006 is open.                                                                                                                                                                                                           |
-| A changed word list fails the checksum test                  | Not met | FR-009 is open.                                                                                                                                                                                                           |
-| A failed test on `main` prevents deployment                  | Not met | FR-010 is open.                                                                                                                                                                                                           |
-| `README.md` contains tested rollback steps                   | Not met | FR-008 is open.                                                                                                                                                                                                           |
-| FR-002: The packages have the necessary versions             | Met     | The lockfile has `@sveltejs/kit` 2.70.4 and `devalue` 5.9.4 (and 6.0.4 for `svelte`). `minimumReleaseAge` did not change. See "Audit result".                                                                             |
-| FR-003: A fork cannot use the runner                         | Partial | `test/runner.spec.ts` shows that only the deploy workflow uses the runner, and that a fork event cannot start it. A fork can add its own workflow, thus the repository setting is also necessary. Not verified: HTTP 403. |
-| FR-004: The runner has access only to the deployment task    | Partial | `test/runner.spec.ts` runs the deploy command with a replacement for the Docker CLI, and examines the `sudo` rule. Not verified on a runner. `runner/README.md` gives the remaining risk.                                 |
+| Acceptance criterion                                         | Result  | Evidence                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `.env` file is not present in the builder stage            | Partial | `test/docker-context.spec.ts` applies the `.dockerignore` patterns to `.env`, `.git`, `node_modules`, and all paths that the Dockerfiles copy. The Docker build check now makes a `.env` file and looks for it in the builder stage. Not verified: that check did not run yet.                            |
+| The audit check fails for a known vulnerable bundled package | Met     | With the lockfile from before FR-002, `scripts/audit.js` fails for four high-severity `devalue` advisories. With the current lockfile it passes with one exception. `test/audit.spec.ts` includes an expired exception and an audit without a report.                                                     |
+| The application container does not run as root               | Partial | `test/container.spec.ts` examines the `USER` instruction and the `geoip-permissions` service. The Docker build check starts the stack with a volume that root owns, reads the user ID, and writes to the volume. Not verified: that check did not run yet, and no GeoIP download was done in a container. |
+| A changed word list fails the checksum test                  | Met     | `test/download-wordlist.spec.ts` runs the installation script with changed content: it exits with code 1 and writes no files. The script runs in each image build.                                                                                                                                        |
+| A failed test on `main` prevents deployment                  | Partial | `test/runner.spec.ts` shows that the build needs all checks, and that the deployment needs the build. Not verified in GitHub Actions.                                                                                                                                                                     |
+| `README.md` contains tested rollback steps                   | Partial | `README.md` contains the steps. `test/runner.spec.ts` runs the deploy command with a replacement for the Docker CLI, and examines the images that it keeps. Not tested with Docker.                                                                                                                       |
+| FR-002: The packages have the necessary versions             | Met     | The lockfile has `@sveltejs/kit` 2.70.4 and `devalue` 5.9.4 (and 6.0.4 for `svelte`). `minimumReleaseAge` did not change. See "Audit result".                                                                                                                                                             |
+| FR-003: A fork cannot use the runner                         | Partial | `test/runner.spec.ts` shows that only the deploy workflow uses the runner, and that a fork event cannot start it. A fork can add its own workflow, thus the repository setting is also necessary. Not verified: HTTP 403.                                                                                 |
+| FR-004: The runner has access only to the deployment task    | Partial | `test/runner.spec.ts` runs the deploy command with a replacement for the Docker CLI, and examines the `sudo` rule. Not verified on a runner. `runner/README.md` gives the remaining risk.                                                                                                                 |
+| FR-007: Production does not start with the default password  | Partial | `test/runner.spec.ts` shows that the deploy command rejects an empty password and the default of the Compose file. The value of the production secret is unknown. The password procedure is not tested with Docker.                                                                                       |
+| FR-009: The word lists did not change                        | Met     | The four files from the fixed commits are identical to the files that the earlier script downloaded on 2026-12-24.                                                                                                                                                                                        |
 
-The type check, style check, unit suite, and production build pass. The e2e suite does not pass in this environment: one or two of 12 tests failed in each of five runs. The same runs with the earlier package versions also failed (four of four). The "About page" test in `home.spec.ts` failed in all nine runs. FR-012 in specification 008 contains the work on the e2e suite.
+The type check, style check, production build, and full e2e suite (46 tests) pass. The unit suite (478 tests) and the coverage thresholds pass in three of three runs with `--maxWorkers=2 --hookTimeout=60000 --testTimeout=60000`. With the default time limits, most runs stopped with timeouts in the PGlite and word list tests, because other processes used all processors of the computer. The earlier commit had the same timeouts in three of three runs. A slow CI runner can thus prevent a deployment.
 
 ### Audit result
 
@@ -106,4 +111,15 @@ The remaining high-severity result is `GHSA-3r8g-jcqq-3p5j` for `@sveltejs/kit`.
 - [ ] **FR-004** (maintainer): Rebuild the runner immediately before the merge, and do the access check. See `runner/README.md`.
 - [ ] **FR-004** (maintainer): Accept the remaining risk of the Docker socket, or move the runner to a separate host.
 - [ ] (maintainer): Answer the open question about a shared builder cache.
-- [ ] **FR-005** to **FR-010**: Not started. A change to `docker-compose.yml` or `runner/deploy.sh` for these requirements makes a new runner rebuild necessary.
+- [x] **FR-005**: Audit all packages in CI, with exceptions that expire.
+- [ ] **FR-005**: Do the Kit 3 migration, and remove the exception for `GHSA-3r8g-jcqq-3p5j` before 2027-03-20. After this date, the audit prevents deployment.
+- [x] **FR-006**: Run the application as `node`, and correct the owner of an existing GeoIP volume.
+- [ ] **FR-006**: Make sure that the Docker build check passes on the pull request, and that the GeoIP download succeeds in production.
+- [x] **FR-007**: Reject an empty or default database password in the deploy command, and document the change of a password.
+- [ ] **FR-007** (maintainer): Before the merge, make sure that the `POSTGRES_PASSWORD` secret is not empty and not the default. If necessary, do the procedure in `README.md`.
+- [x] **FR-008**: Deploy the commit tag with a health check, and keep the previous image.
+- [ ] **FR-008** (maintainer): Test the rollback steps with Docker, then remove the note in `README.md`.
+- [x] **FR-009**: Use fixed commits and checksums for the word lists. `WORD_LIST_VERSIONS` in `scripts/wordlist-sources.js` supplies the version for specification 009.
+- [x] **FR-010**: Start the build and deployment only after the unit, type, style, audit, and e2e checks pass.
+- [ ] **FR-010**: Make sure that the workflow operates on GitHub after the merge.
+- [ ] **FR-010** (maintainer): The ruleset for `main` has no required status checks. Add `test`, `audit`, `e2e`, and the Docker check, so that a pull request with a failed check cannot merge.

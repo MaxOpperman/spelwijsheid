@@ -4,14 +4,29 @@ on:
   push:
     branches: ['main']
   workflow_dispatch:
+    inputs:
+      rollback_commit:
+        description: 'Full hash of an earlier commit to deploy without a build. Leave empty to deploy main.'
+        required: false
+        type: string
 
 permissions:
   contents: read
 
+# Do not stop a deployment that is in progress.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # A manual start can select a different branch. Only `main` can go to production.
+  checks:
+    if: github.repository == 'MaxOpperman/spelwijsheid' && github.ref == 'refs/heads/main' && !inputs.rollback_commit
+    uses: ./.github/workflows/test.yml
+
   build:
-    # A manual start can select a different branch. Only `main` can go to production.
-    if: github.repository == 'MaxOpperman/spelwijsheid' && github.ref == 'refs/heads/main'
+    if: github.repository == 'MaxOpperman/spelwijsheid' && github.ref == 'refs/heads/main' && !inputs.rollback_commit
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -48,8 +63,11 @@ jobs:
             BASE_PATH=
 
   # Do not add a trigger to this workflow that a fork can start. See runner/README.md.
+  # A rollback uses an image that an earlier run of this workflow published. It has no build job.
   deploy:
-    if: github.repository == 'MaxOpperman/spelwijsheid' && github.ref == 'refs/heads/main'
+    if: >-
+      !cancelled() && github.repository == 'MaxOpperman/spelwijsheid' && github.ref == 'refs/heads/main'
+      && (needs.build.result == 'success' || (inputs.rollback_commit && needs.build.result == 'skipped'))
     runs-on: self-hosted
     needs: build
     permissions:
@@ -61,10 +79,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that the runner has the current Compose file
+      - name: Check that the runner has the current deploy files
         run: |
-          if ! cmp docker-compose.yml /etc/spelwijsheid/docker-compose.yml; then
-            echo "::error::The runner has a different Compose file. Rebuild the runner. See runner/README.md."
+          if ! cmp docker-compose.yml /etc/spelwijsheid/docker-compose.yml ||
+            ! cmp runner/deploy.sh /usr/local/sbin/spelwijsheid-deploy; then
+            echo "::error::The runner has different deploy files. Rebuild the runner. See runner/README.md."
             exit 1
           fi
 
@@ -73,6 +92,7 @@ jobs:
         env:
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_COMMIT: ${{ inputs.rollback_commit || github.sha }}
           HOST_PORT: ${{ secrets.HOST_PORT }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}

@@ -11,6 +11,9 @@ export default defineConfig({
 		environment: 'node',
 		globals: true,
 		include: ['test/**/*.spec.ts'],
+		// Each integration test file starts a PGlite database. This is slow on a busy computer.
+		hookTimeout: 60_000,
+		testTimeout: 30_000,
 		coverage: {
 			provider: 'v8',
 			// Measure all TypeScript logic, also the files that no test imports.
@@ -21,10 +24,10 @@ export default defineConfig({
 			// The thresholds must only increase. The target is 100% (AGENTS.md).
 			// See "Coverage" in README.md before you change them.
 			thresholds: {
-				statements: 36,
-				branches: 44,
-				functions: 33,
-				lines: 36
+				statements: 53,
+				branches: 58,
+				functions: 46,
+				lines: 55
 			}
 		}
 	}

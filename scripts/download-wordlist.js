@@ -1,33 +1,23 @@
-import { createWriteStream, writeFileSync } from 'fs';
-import { mkdir } from 'fs/promises';
-import { pipeline } from 'stream/promises';
-import { dirname } from 'path';
-import { fileURLToPath } from 'url';
+// Downloads the word lists from the fixed versions in wordlist-sources.js.
+// A file with an incorrect checksum stops the installation and the build.
+import { createHash } from 'crypto';
+import { mkdir, writeFile } from 'fs/promises';
+import { join } from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
+import { DUTCH_LICENSE_SOURCE, WORD_LIST_SOURCES } from './wordlist-sources.js';
 
-const NL_WORDLIST_URL =
-	'https://raw.githubusercontent.com/OpenTaal/opentaal-wordlist/master/wordlist.txt';
-const NL_LICENSE_URL =
-	'https://raw.githubusercontent.com/OpenTaal/opentaal-wordlist/master/LICENSE.txt';
-const NL_OUTPUT_PATH = fileURLToPath(new URL('../static/wordlist-nl-nl.txt', import.meta.url));
+const STATIC_DIRECTORY = fileURLToPath(new URL('../static', import.meta.url));
 
 /**
- * Hunspell .dic dictionaries from wooorm/dictionaries.
- * These provide distinct, curated word lists for each English locale.
+ * @param {string | Uint8Array} content
+ * @param {string} expected
+ * @param {string} name
  */
-const EN_US_DIC_URL =
-	'https://raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries/en/index.dic';
-const EN_GB_DIC_URL =
-	'https://raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries/en-GB/index.dic';
-const EN_US_OUTPUT_PATH = fileURLToPath(new URL('../static/wordlist-en-us.txt', import.meta.url));
-const EN_GB_OUTPUT_PATH = fileURLToPath(new URL('../static/wordlist-en-gb.txt', import.meta.url));
-
-async function downloadFile(url, outputPath) {
-	const response = await fetch(url);
-	if (!response.ok) {
-		throw new Error(`Failed to download ${url}: ${response.statusText}`);
+function verifyChecksum(content, expected, name) {
+	const actual = createHash('sha256').update(content).digest('hex');
+	if (actual !== expected) {
+		throw new Error(`Incorrect SHA-256 checksum for ${name}: expected ${expected}, got ${actual}`);
 	}
-	const fileStream = createWriteStream(outputPath);
-	await pipeline(response.body, fileStream);
 }
 
 /**
@@ -36,64 +26,69 @@ async function downloadFile(url, outputPath) {
  * Hunspell .dic format:
  *   Line 1 : word count (skip)
  *   Line N : word[/affixes]   – everything after the first '/' is stripped
+ * @param {string} content
  */
 function parseHunspellDic(content) {
 	const lines = content.split('\n');
 	// Skip the first line (word count header)
 	const words = lines
 		.slice(1)
-		.map((line) => {
-			const slashIndex = line.indexOf('/');
-			return (slashIndex !== -1 ? line.slice(0, slashIndex) : line).trim().toLowerCase();
-		})
+		.map((line) => line.split('/', 1)[0].trim().toLowerCase())
 		.filter((word) => /^[a-z]+$/.test(word));
 
 	return [...new Set(words)];
 }
 
-async function downloadEnglishWordlist(url, outputPath, label) {
-	console.log(`Downloading ${label} wordlist (wooorm/dictionaries)...`);
-	console.log(`URL: ${url}`);
-	console.log(`Output: ${outputPath}`);
-
+/** @param {import('./wordlist-sources.js').DownloadSource} source */
+async function downloadVerified({ url, sha256 }) {
+	console.log(`Downloading ${url}`);
 	const response = await fetch(url);
 	if (!response.ok) {
-		throw new Error(`Failed to download ${url}: ${response.statusText}`);
+		throw new Error(`Failed to download ${url}: ${response.status} ${response.statusText}`);
 	}
-	const content = await response.text();
-	const words = parseHunspellDic(content);
-	writeFileSync(outputPath, words.join('\n'), 'utf-8');
-	console.log(`✓ ${label} wordlist downloaded successfully! (${words.length} words)`);
+	const content = new Uint8Array(await response.arrayBuffer());
+	verifyChecksum(content, sha256, url);
+	return content;
 }
 
-async function downloadWordlists() {
-	try {
-		// Ensure the static directory exists
-		await mkdir(dirname(NL_OUTPUT_PATH), { recursive: true });
+/** @param {import('./wordlist-sources.js').WordListSource} source */
+async function downloadWordList(source) {
+	const content = await downloadVerified(source);
+	const output =
+		source.format === 'hunspell'
+			? parseHunspellDic(new TextDecoder().decode(content)).join('\n')
+			: content;
+	verifyChecksum(output, source.outputSha256, source.file);
+	return output;
+}
 
-		// Download Dutch wordlist (OpenTaal)
-		console.log('Downloading OpenTaal Dutch wordlist...');
-		console.log(`URL: ${NL_WORDLIST_URL}`);
-		console.log(`Output: ${NL_OUTPUT_PATH}`);
-
-		const licenseResponse = await fetch(NL_LICENSE_URL);
-		if (!licenseResponse.ok) {
-			throw new Error(`Failed to download license: ${licenseResponse.statusText}`);
-		}
-		const licensePath = fileURLToPath(new URL('../static/LICENSE.md', import.meta.url));
-		const licenseStream = createWriteStream(licensePath);
-		await pipeline(licenseResponse.body, licenseStream);
-
-		await downloadFile(NL_WORDLIST_URL, NL_OUTPUT_PATH);
-		console.log('✓ Dutch wordlist downloaded successfully!');
-
-		// Download English wordlists (distinct dictionaries per locale)
-		await downloadEnglishWordlist(EN_US_DIC_URL, EN_US_OUTPUT_PATH, 'English (US)');
-		await downloadEnglishWordlist(EN_GB_DIC_URL, EN_GB_OUTPUT_PATH, 'English (GB)');
-	} catch (error) {
-		console.error('Error downloading wordlists:', error);
-		process.exit(1);
+/**
+ * Downloads and examines all files before it writes the first file.
+ * @param {object} [options]
+ * @param {import('./wordlist-sources.js').WordListSource[]} [options.wordLists]
+ * @param {import('./wordlist-sources.js').DownloadSource} [options.license]
+ * @param {string} [options.directory]
+ */
+export async function downloadWordLists({
+	wordLists = Object.values(WORD_LIST_SOURCES),
+	license = DUTCH_LICENSE_SOURCE,
+	directory = STATIC_DIRECTORY
+} = {}) {
+	const files = await Promise.all([
+		downloadVerified(license).then((content) => ({ name: license.file, content })),
+		...wordLists.map(async (source) => ({
+			name: source.file,
+			content: await downloadWordList(source)
+		}))
+	]);
+	await mkdir(directory, { recursive: true });
+	for (const { name, content } of files) {
+		await writeFile(join(directory, name), content);
+		console.log(`✓ ${name}`);
 	}
 }
 
-downloadWordlists();
+// Download only when a person or a script starts this file directly, not when a test imports it.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+	await downloadWordLists();
+}

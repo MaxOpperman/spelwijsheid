@@ -1,9 +1,8 @@
-# Run tests on pull requests and main branch
+# Run tests on pull requests. The deploy workflow calls this workflow for the main branch.
 name: Tests
 
 on:
-  push:
-    branches: ['main']
+  workflow_call:
   # No branch filter: stacked pull requests do not have main as their base.
   pull_request:
 
@@ -66,6 +65,24 @@ jobs:
           path: coverage/
           if-no-files-found: ignore
           retention-days: 14
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        name: Install pnpm
+
+      # The audit reads only the lockfile, thus an installation is not necessary.
+      - name: Audit all packages
+        run: node scripts/audit.js
 
   e2e:
     runs-on: ubuntu-latest

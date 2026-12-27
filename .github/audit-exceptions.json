@@ -1,0 +1,8 @@
+[
+	{
+		"id": "GHSA-3r8g-jcqq-3p5j",
+		"package": "@sveltejs/kit",
+		"reason": "The advisory applies only to remote functions, which this app does not use. The fix is available only in Kit 3.1.1. Remove this exception with the Kit 3 migration.",
+		"expires": "2027-03-20"
+	}
+]

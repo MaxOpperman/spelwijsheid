@@ -21,13 +21,37 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
 
+      - name: Add a test secret to the build folder
+        run: echo 'CONTEXT_TEST_SECRET=example' > .env
+
       - name: Build image (no push)
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
           file: ./Dockerfile
           push: false
+          load: true
           tags: |
             spelwijsheid:check-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Check that the builder stage has no .env file
+        run: |
+          docker buildx build --load --target builder --tag spelwijsheid:builder .
+          docker run --rm spelwijsheid:builder test ! -e /app/.env
+
+      # The volume simulates one from an earlier version, in which root owns the files.
+      - name: Start the application with an existing GeoIP volume
+        env:
+          SPELWIJSHEID_IMAGE: spelwijsheid:check-${{ github.sha }}
+        run: |
+          docker volume create spelwijsheid_geoip-data
+          docker run --rm --volume spelwijsheid_geoip-data:/geoip busybox:1.37 touch /geoip/old.mmdb
+          compose=(docker compose --project-name spelwijsheid)
+          if ! "${compose[@]}" up -d --no-build --wait --wait-timeout 300; then
+            "${compose[@]}" logs
+            exit 1
+          fi
+          test "$("${compose[@]}" exec -T spelwijsheid id -u)" = 1000
+          "${compose[@]}" exec -T spelwijsheid sh -c 'echo new > /app/geoip/old.mmdb && touch /app/geoip/new.mmdb'

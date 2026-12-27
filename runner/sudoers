@@ -2,7 +2,7 @@
 # at the end prevents arguments. Each line below is necessary: do not make it wider.
 Defaults!/usr/local/sbin/spelwijsheid-deploy env_reset, !setenv
 Defaults!/usr/local/sbin/spelwijsheid-deploy secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "REGISTRY_USER REGISTRY_TOKEN HOST_PORT"
+Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "REGISTRY_USER REGISTRY_TOKEN DEPLOY_COMMIT HOST_PORT"
 Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB FINGERPRINT_SALT"
 Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "MAXMIND_ACCOUNT_ID MAXMIND_LICENSE_KEY"
 Defaults!/usr/local/sbin/spelwijsheid-deploy env_keep += "OLLAMA_API_URL OLLAMA_MODEL OLLAMA_TIMEOUT_MS"
