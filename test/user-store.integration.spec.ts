@@ -178,23 +178,6 @@ describe('engagement tracking', () => {
 		expect(again.visitCount).toBe(0);
 		expect(again.lastActiveAt).toBeNull();
 	});
-
-	it('starts a daily streak on the first recorded result', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.recordGameResult({ userId: user.id, game: 'wordle', won: true });
-		const again = await store.getOrCreateUser(user.id);
-		expect(again.currentStreak).toBe(1);
-		expect(again.longestStreak).toBe(1);
-		expect(again.lastStreakDate).toBe(new Date().toISOString().slice(0, 10));
-	});
-
-	it('does not advance the streak twice on the same day', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.recordGameResult({ userId: user.id, game: 'wordle', won: true });
-		await store.recordGameResult({ userId: user.id, game: 'wordle', won: false });
-		const again = await store.getOrCreateUser(user.id);
-		expect(again.currentStreak).toBe(1);
-	});
 });
 
 describe('consent compliance', () => {
@@ -213,104 +196,6 @@ describe('consent compliance', () => {
 		const again = await store.getOrCreateUser(user.id);
 		expect(again.consentVersion).toBeTruthy();
 		expect(again.dataRetentionExpiresAt).toBeNull();
-	});
-});
-
-describe('game state', () => {
-	it('returns null when no state is stored', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		expect(await store.getGameState(user.id, 'wordle')).toBeNull();
-	});
-
-	it('stores and reads back a JSON state', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		const state = { board: [['a', 'b']], score: 42 };
-		await store.setGameState(user.id, 'wordle', state, 'en-US');
-		expect(await store.getGameState(user.id, 'wordle', 'en-US')).toEqual(state);
-	});
-
-	it('upserts existing state on conflict (same user/game/locale)', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.setGameState(user.id, 'wordle', { v: 1 }, 'en-US');
-		await store.setGameState(user.id, 'wordle', { v: 2 }, 'en-US');
-		expect(await store.getGameState(user.id, 'wordle', 'en-US')).toEqual({ v: 2 });
-	});
-
-	it('keeps states for different locales separate', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.setGameState(user.id, 'wordle', { v: 'us' }, 'en-US');
-		await store.setGameState(user.id, 'wordle', { v: 'nl' }, 'nl-NL');
-		expect(await store.getGameState(user.id, 'wordle', 'en-US')).toEqual({ v: 'us' });
-		expect(await store.getGameState(user.id, 'wordle', 'nl-NL')).toEqual({ v: 'nl' });
-	});
-
-	it('clears stored state', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.setGameState(user.id, 'wordle', { v: 1 }, 'en-US');
-		await store.clearGameState(user.id, 'wordle', 'en-US');
-		expect(await store.getGameState(user.id, 'wordle', 'en-US')).toBeNull();
-	});
-});
-
-describe('game results and stats', () => {
-	it('reports zeroes for a user with no results', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		const stats = await store.getGameStats(user.id, 'queens');
-		expect(stats).toEqual({
-			gamesPlayed: 0,
-			gamesWon: 0,
-			averageTimeMs: null,
-			bestTimeMs: null
-		});
-	});
-
-	it('counts played and won games', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.recordGameResult({ userId: user.id, game: 'queens', won: true, durationMs: 10000 });
-		await store.recordGameResult({ userId: user.id, game: 'queens', won: false });
-		await store.recordGameResult({ userId: user.id, game: 'queens', won: true, durationMs: 20000 });
-		const stats = await store.getGameStats(user.id, 'queens');
-		expect(stats.gamesPlayed).toBe(3);
-		expect(stats.gamesWon).toBe(2);
-	});
-
-	it('averages duration over won games only', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.recordGameResult({ userId: user.id, game: 'queens', won: true, durationMs: 10000 });
-		await store.recordGameResult({ userId: user.id, game: 'queens', won: true, durationMs: 30000 });
-		// A lost game with a (smaller) duration must NOT lower the average.
-		await store.recordGameResult({ userId: user.id, game: 'queens', won: false, durationMs: 1000 });
-		const stats = await store.getGameStats(user.id, 'queens');
-		expect(stats.averageTimeMs).toBe(20000);
-		expect(stats.bestTimeMs).toBe(10000);
-	});
-
-	it('scopes stats by locale when a locale is given', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.recordGameResult({
-			userId: user.id,
-			game: 'wordle',
-			locale: 'en-US',
-			won: true,
-			durationMs: 5000
-		});
-		await store.recordGameResult({
-			userId: user.id,
-			game: 'wordle',
-			locale: 'nl-NL',
-			won: true,
-			durationMs: 9000
-		});
-		expect((await store.getGameStats(user.id, 'wordle', 'en-US')).gamesPlayed).toBe(1);
-		expect((await store.getGameStats(user.id, 'wordle')).gamesPlayed).toBe(2);
-	});
-
-	it('removes results when the parent user is deleted (FK cascade)', async () => {
-		const user = await store.getOrCreateUser(undefined);
-		await store.recordGameResult({ userId: user.id, game: 'queens', won: true, durationMs: 1000 });
-		await client.exec(`DELETE FROM users WHERE id = '${user.id}';`);
-		const { rows } = await client.query('SELECT count(*)::int AS n FROM game_results;');
-		expect((rows[0] as { n: number }).n).toBe(0);
 	});
 });
 

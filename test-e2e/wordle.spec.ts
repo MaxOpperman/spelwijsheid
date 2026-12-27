@@ -32,7 +32,7 @@ async function winImpossibleGame(page: Page) {
 	const guesses: string[] = [];
 	const answers: string[] = [];
 	while (!(await playAgain(page).isVisible())) {
-		const saved = `0-${guesses.join(' ')}-${answers.join(' ')}`;
+		const saved = { id: '', startTime: 0, endTime: null, guesses, answers };
 		guesses.push(new ImpossibleGame(saved, words).possibleWords[0]);
 		await enterWord(page, guesses.at(-1)!);
 		await expect(page.locator('.counter-value')).toHaveText(String(guesses.length));
@@ -49,14 +49,13 @@ test.describe('Wordle', () => {
 	test('keeps the statistics after a game and a reload', async ({ page }) => {
 		await openPage(page, '/wordle');
 
-		await playGame(page);
-		for (const gamesPlayed of ['1', '2']) {
-			await playAgain(page).click();
-			await expect(playAgain(page)).toBeHidden();
+		for (const gamesPlayed of ['1', '2', '3']) {
 			await playGame(page);
 			await expect(page.locator('.stat-value').first()).toHaveText(gamesPlayed);
 			await reloadPage(page);
 			await expect(page.locator('.stat-value').first()).toHaveText(gamesPlayed);
+			await playAgain(page).click();
+			await expect(playAgain(page)).toBeHidden();
 		}
 	});
 

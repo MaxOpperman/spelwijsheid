@@ -1,12 +1,11 @@
 import type { Actions, PageServerLoad } from './$types';
 import { applyGuess, endGame, getLoadState, startNewGame } from './logic.ts';
-import { getSession } from './game-store.ts';
 
 export const prerender = false;
 
 export const load = (async ({ locals, depends }) => {
 	depends('app:pinpoint');
-	return getLoadState(getSession(locals.uid), locals.uid);
+	return getLoadState(locals.uid);
 }) satisfies PageServerLoad;
 
 export const actions = {
@@ -20,7 +19,7 @@ export const actions = {
 	},
 
 	pausePlaying: async ({ locals }) => {
-		endGame(locals.uid);
+		await endGame(locals.uid);
 	},
 
 	newGame: async ({ cookies, locals }) => {

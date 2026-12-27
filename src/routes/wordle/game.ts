@@ -3,97 +3,134 @@ import { getPermittedWords } from '$lib/words.server.ts';
 /** The number of guesses that a player has in one game */
 export const MAX_GUESSES = 6;
 
-export class Game {
-	index: number;
-	guesses: string[];
-	answers: string[];
+export interface WordleState {
+	id: string;
 	answer: string;
-	wordList: string[];
-	allowed: Set<string>;
-	wordLength: number;
+	/** The guesses that the player submitted. The answer gives their patterns. */
+	guesses: string[];
+	/** The letters of the next guess. Only a browser without JavaScript sends them. */
+	typed: string;
+}
+
+/**
+ * Compare a guess with the answer. The pattern has one character for each
+ * letter: `x` is correct, `c` is in a different position, and `_` is absent.
+ */
+export function compareWords(guess: string, answer: string): string {
+	const letters = Array.from(guess);
+	const available = Array.from(answer);
+	const pattern = Array(letters.length).fill('_');
+
+	// first, find exact matches
+	for (let i = 0; i < letters.length; i += 1) {
+		if (letters[i] === available[i]) {
+			pattern[i] = 'x';
+			available[i] = ' ';
+		}
+	}
+
+	// then find close matches (this has to happen
+	// in a second step, otherwise an early close
+	// match can prevent a later exact match)
+	for (let i = 0; i < letters.length; i += 1) {
+		if (pattern[i] === '_') {
+			const index = available.indexOf(letters[i]);
+			if (index !== -1) {
+				pattern[i] = 'c';
+				available[index] = ' ';
+			}
+		}
+	}
+
+	return pattern.join('');
+}
+
+export class Game {
+	private state: WordleState;
+	private allowed: Set<string>;
+	private wordLength: number;
 
 	/**
-	 * Create a game object from the player's cookie, or initialise a new game
+	 * Continue a saved game, or start a new game without a saved state
 	 */
-	constructor(serialized: string | undefined, wordList: string[], wordLength: number = 5) {
-		this.wordList = wordList;
+	constructor(saved: WordleState | undefined, wordList: string[], wordLength: number = 5) {
 		this.allowed = getPermittedWords(wordList);
 		this.wordLength = wordLength;
+		this.state = saved ?? {
+			id: crypto.randomUUID(),
+			answer: wordList[Math.floor(Math.random() * wordList.length)],
+			guesses: [],
+			typed: ''
+		};
+	}
 
-		if (serialized) {
-			const [index, guesses, answers] = serialized.split('-');
+	get id(): string {
+		return this.state.id;
+	}
 
-			this.index = +index;
-			this.guesses = guesses ? guesses.split(' ') : [];
-			this.answers = answers ? answers.split(' ') : [];
-		} else {
-			this.index = Math.floor(Math.random() * wordList.length);
-			this.guesses = Array(MAX_GUESSES).fill('');
-			this.answers = [];
-		}
+	get answer(): string {
+		return this.state.answer;
+	}
 
-		this.answer = wordList[this.index];
+	/**
+	 * One item for each row of the board. The row after the last submitted
+	 * guess contains the typed letters.
+	 */
+	get guesses(): string[] {
+		const { guesses, typed } = this.state;
+		return [...guesses, typed, ...Array(MAX_GUESSES).fill('')].slice(0, MAX_GUESSES);
+	}
+
+	/**
+	 * The pattern of each submitted guess
+	 */
+	get answers(): string[] {
+		return this.state.guesses.map((guess) => compareWords(guess, this.answer));
 	}
 
 	/**
 	 * Check if the last guess is the answer
 	 */
 	isWon(): boolean {
-		return this.answers.at(-1) === 'x'.repeat(this.wordLength);
+		return this.state.guesses.at(-1) === this.answer;
 	}
 
 	/**
 	 * Check if the game ended. A game ends after a win or after the last guess.
 	 */
 	isOver(): boolean {
-		return this.isWon() || this.answers.length >= MAX_GUESSES;
+		return this.isWon() || this.state.guesses.length >= MAX_GUESSES;
+	}
+
+	/**
+	 * Change the typed letters. Returns false if the key is not `backspace` or
+	 * one letter, or if the row is full.
+	 */
+	press(key: string): boolean {
+		const { typed } = this.state;
+		if (key === 'backspace') {
+			this.state = { ...this.state, typed: typed.slice(0, -1) };
+			return true;
+		}
+		if (!/^[a-zĳ]$/.test(key) || typed.length >= this.wordLength) return false;
+		this.state = { ...this.state, typed: typed + key };
+		return true;
 	}
 
 	/**
 	 * Update game state based on a guess of a word. Returns
 	 * true if the guess was valid, false otherwise
 	 */
-	enter(letters: string[]) {
-		const word = letters.join('');
-		const valid = this.allowed.has(word);
-
-		if (!valid) return false;
-
-		this.guesses[this.answers.length] = word;
-
-		const available = Array.from(this.answer);
-		const answer = Array(this.wordLength).fill('_');
-
-		// first, find exact matches
-		for (let i = 0; i < this.wordLength; i += 1) {
-			if (letters[i] === available[i]) {
-				answer[i] = 'x';
-				available[i] = ' ';
-			}
-		}
-
-		// then find close matches (this has to happen
-		// in a second step, otherwise an early close
-		// match can prevent a later exact match)
-		for (let i = 0; i < this.wordLength; i += 1) {
-			if (answer[i] === '_') {
-				const index = available.indexOf(letters[i]);
-				if (index !== -1) {
-					answer[i] = 'c';
-					available[index] = ' ';
-				}
-			}
-		}
-
-		this.answers.push(answer.join(''));
-
+	enter(word: string): boolean {
+		if (!this.allowed.has(word)) return false;
+		this.state = { ...this.state, guesses: [...this.state.guesses, word], typed: '' };
 		return true;
 	}
 
 	/**
-	 * Serialize game state so it can be set as a cookie
+	 * Get the state to save
 	 */
-	toString() {
-		return `${this.index}-${this.guesses.join(' ')}-${this.answers.join(' ')}`;
+	toState(): WordleState {
+		return this.state;
 	}
 }
