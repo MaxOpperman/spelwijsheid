@@ -44,7 +44,8 @@
 		const last = focusable[focusable.length - 1];
 		const active = document.activeElement as HTMLElement | null;
 
-		if (event.shiftKey && active === first) {
+		// The dialog has the focus when it opens. Shift+Tab must not go to the page behind it.
+		if (event.shiftKey && (active === first || active === dialog)) {
 			event.preventDefault();
 			last.focus();
 		} else if (!event.shiftKey && active === last) {

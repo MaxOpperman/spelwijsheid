@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { consent, saveConsent } from '$lib/stores/consent';
 	import { t } from '$lib/i18n';
+	import Button from './Button.svelte';
 
 	let visible = $derived(!$consent.decided);
 
@@ -26,12 +27,12 @@
 			<p>{$t('consent.message')}</p>
 		</div>
 		<div class="consent-actions">
-			<button class="btn btn-secondary" onclick={essentialOnly}>
+			<Button variant="secondary" size="small" onclick={essentialOnly}>
 				{$t('consent.essentialOnly')}
-			</button>
-			<button class="btn btn-primary" onclick={acceptAll}>
+			</Button>
+			<Button size="small" onclick={acceptAll}>
 				{$t('consent.acceptAll')}
-			</button>
+			</Button>
 		</div>
 	</div>
 {/if}
@@ -75,34 +76,5 @@
 		display: flex;
 		gap: 0.5rem;
 		flex-shrink: 0;
-	}
-
-	.btn {
-		padding: 0.5rem 1rem;
-		border-radius: 0.5rem;
-		border: 1px solid transparent;
-		font-size: 0.875rem;
-		font-weight: 600;
-		cursor: pointer;
-		transition: background 0.15s ease;
-	}
-
-	.btn-primary {
-		background: var(--color-primary);
-		color: var(--color-on-primary);
-	}
-
-	.btn-primary:hover {
-		background: var(--color-primary-hover);
-	}
-
-	.btn-secondary {
-		background: transparent;
-		color: inherit;
-		border-color: currentColor;
-	}
-
-	.btn-secondary:hover {
-		background: var(--color-bg-0);
 	}
 </style>

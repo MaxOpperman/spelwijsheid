@@ -101,4 +101,4 @@ Validated on 2026-12-24 for FR-002, FR-003, and FR-012.
 - [ ] **FR-002 and FR-012**: Make sure that the two jobs pass on GitHub.
 - [x] **Finding 1**: Prevent that a late session response replaces a choice of the visitor. The stores keep the choice and store it again if the response has a different state. `test/client-state.spec.ts` and the e2e test "Late session response" check this. The e2e test failed with the old behavior.
 - [ ] **FR-001 and FR-004 to FR-011**: Do the refactors with characterization tests.
-- [ ] **FR-013**: Add component tests for the keyboard and focus behavior.
+- [x] **FR-013**: Add component tests for the keyboard and focus behavior. They are in `test/components/` and run with `pnpm test`.

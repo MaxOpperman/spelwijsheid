@@ -7,6 +7,7 @@
 	import { formatTime } from './stats';
 	import { createQueensController } from './controller';
 	import { t } from '$lib/i18n';
+	import Button from '$lib/components/Button.svelte';
 	import LoadingState from '$lib/components/LoadingState.svelte';
 
 	const controller = createQueensController();
@@ -52,7 +53,9 @@
 	<div class="header-controls">
 		<div class="timer">⏱ {formatTime($elapsedTime)}</div>
 		<div class="controls-right">
-			<button class="control-button" onclick={handleClear}>{$t('queens.clearBoard')}</button>
+			<Button variant="secondary" size="small" onclick={handleClear}>
+				{$t('queens.clearBoard')}
+			</Button>
 		</div>
 	</div>
 
@@ -95,7 +98,7 @@
 
 		{#if !$won}
 			<div class="bottom-controls">
-				<button class="action-button" onclick={handleUndo}>{$t('common.undo')}</button>
+				<Button variant="secondary" onclick={handleUndo}>{$t('common.undo')}</Button>
 			</div>
 		{/if}
 
@@ -154,22 +157,6 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
-	}
-
-	.control-button {
-		padding: 0.5rem 1rem;
-		background: var(--color-bg-1);
-		border: 1px solid var(--color-text);
-		border-radius: 4px;
-		cursor: pointer;
-		color: var(--color-text);
-		font-size: 0.9rem;
-	}
-
-	.control-button:hover {
-		background: var(--color-theme-1);
-		color: var(--color-on-primary);
-		border-color: var(--color-theme-1);
 	}
 
 	.board {
@@ -283,29 +270,8 @@
 		justify-content: center;
 	}
 
-	.action-button {
+	.bottom-controls :global(.button) {
 		flex: 1;
-		padding: 0.75rem 1.5rem;
-		background: var(--color-bg-1);
-		border: 2px solid var(--color-text);
-		border-radius: 8px;
-		cursor: pointer;
-		color: var(--color-text);
-		font-size: 1rem;
-		font-weight: 600;
-		transition: all 0.2s ease;
-	}
-
-	.action-button:hover {
-		background: var(--color-theme-1);
-		color: var(--color-on-primary);
-		border-color: var(--color-theme-1);
-		transform: translateY(-2px);
-		box-shadow: var(--shadow-menu);
-	}
-
-	.action-button:active {
-		transform: translateY(0);
 	}
 
 	.new-game-button {
@@ -346,18 +312,8 @@
 			font-size: 1rem;
 		}
 
-		.control-button {
-			font-size: 0.8rem;
-			padding: 0.4rem 0.8rem;
-		}
-
 		.board {
 			width: 95vw;
-		}
-
-		.action-button {
-			font-size: 0.9rem;
-			padding: 0.6rem 1rem;
 		}
 
 		.new-game-button {

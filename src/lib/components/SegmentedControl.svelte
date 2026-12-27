@@ -32,7 +32,6 @@
 			class:selected={option.value === value}
 			class="segment"
 			aria-pressed={option.value === value}
-			aria-label={name ? `${name} ${option.label}` : undefined}
 			disabled={option.disabled}
 			formaction={option.formAction}
 			name={buttonType === 'submit' ? name : undefined}
