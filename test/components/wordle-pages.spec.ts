@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import type { ComponentProps } from 'svelte';
+import { tick, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { darkMode } from '$lib/stores/darkMode';
 import { Locale, locale } from '$lib/stores/locale';
@@ -100,19 +100,41 @@ describe.each(GAMES)('$name grid', ({ open, toGuesses }) => {
 	it('shows each answer with a class and with text for a screen reader', () => {
 		open();
 		expect(rows()).toHaveLength(6);
-		expect(screen.getAllByRole('heading', { name: /^Rij \d$/ })).toHaveLength(6);
+		expect(screen.getAllByRole('heading', { name: /^Row \d$/ })).toHaveLength(6);
 		expect(rowText(rows()[0])).toEqual([
-			'c (afwezig)',
-			'r (aanwezig)',
-			'a (afwezig)',
-			'n (afwezig)',
+			'c (absent)',
+			'r (present)',
+			'a (absent)',
+			'n (absent)',
 			'e (correct)'
 		]);
 		const [c, r, , , e] = letters(rows()[0]).map(({ classList }) => classList);
 		expect(c.contains('missing')).toBe(true);
 		expect(r.contains('close')).toBe(true);
 		expect(e.contains('exact')).toBe(true);
-		expect(rowText(rows()[5])).toEqual(Array(5).fill('leeg'));
+		expect(rowText(rows()[5])).toEqual(Array(5).fill('empty'));
+	});
+
+	it.each([
+		[Locale.EN_US, 'Row 1', ['absent', 'present', 'correct'], 'empty', 'How to play'],
+		[Locale.EN_GB, 'Row 1', ['absent', 'present', 'correct'], 'empty', 'How to play'],
+		[Locale.NL_NL, 'Rij 1', ['afwezig', 'aanwezig', 'correct'], 'leeg', 'Hoe te spelen']
+	])('uses the texts of %s', (language, row, [absent, present, correct], empty, howToPlay) => {
+		locale.set(language);
+		open();
+		expect(screen.getByRole('heading', { name: row })).toBeDefined();
+		expect(rowText(rows()[0])).toEqual([
+			`c (${absent})`,
+			`r (${present})`,
+			`a (${absent})`,
+			`n (${absent})`,
+			`e (${correct})`
+		]);
+		expect(rowText(rows()[5])).toEqual(Array(5).fill(empty));
+		for (const name of [`c ${absent}`, `r ${present}`, `e ${correct}`]) {
+			expect(screen.getByRole('button', { name })).toBeDefined();
+		}
+		expect(screen.getByRole('link', { name: howToPlay })).toBeDefined();
 	});
 
 	it('shows the typed letters in the current row, and selects the next letter', async () => {
@@ -121,7 +143,7 @@ describe.each(GAMES)('$name grid', ({ open, toGuesses }) => {
 		expect(currentRow()).toBe(rows()[2]);
 		await user.keyboard('ab');
 
-		expect(rowText(currentRow())).toEqual(['a leeg', 'b leeg', 'leeg', 'leeg', 'leeg']);
+		expect(rowText(currentRow())).toEqual(['a empty', 'b empty', 'empty', 'empty', 'empty']);
 		expect(letters(currentRow()).map((l) => l.classList.contains('selected'))).toEqual([
 			false,
 			false,
@@ -202,6 +224,17 @@ describe.each(GAMES)('$name keyboard', ({ open, toGuesses }) => {
 		await user.click(key('q'));
 		expect(formGuess()).toBe('whoq');
 		window.removeEventListener('submit', submit, { capture: true });
+	});
+
+	it.each(['"', '\\', ']', '"], [data-key="q'])('ignores the key %j', async (name) => {
+		const errors = vi.fn((event: ErrorEvent) => event.preventDefault());
+		window.addEventListener('error', errors);
+		open();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: name }));
+		window.removeEventListener('error', errors);
+		expect(errors).not.toHaveBeenCalled();
+		await tick();
+		expect(formGuess()).toBe('');
 	});
 
 	it('ignores a key together with the Meta key, and other keys', async () => {

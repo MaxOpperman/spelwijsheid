@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { db } from './db';
 import { users, type User } from './db/schema';
 
@@ -77,4 +77,12 @@ export function withConsent(id: string) {
 /** Store analytics data. Does nothing if the user has no analytics consent. */
 export async function updateAnalytics(id: string, patch: AnalyticsPatch): Promise<void> {
 	await db.update(users).set(patch).where(withConsent(id));
+}
+
+/** Record an active visit of a consented user: bumps the counter and the last-active timestamp. */
+export async function recordVisit(id: string): Promise<void> {
+	await db
+		.update(users)
+		.set({ visitCount: sql`${users.visitCount} + 1`, lastActiveAt: new Date() })
+		.where(withConsent(id));
 }

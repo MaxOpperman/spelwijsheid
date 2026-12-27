@@ -19,6 +19,12 @@ export const CONSENT_VERSION = '2026-12-24';
 /** How long analytics data may be retained after the last consent decision. */
 export const DATA_RETENTION_DAYS = 365;
 
+/**
+ * The app writes the last visit of a user at most one time in this period. The stored
+ * time can thus be one hour too old, and the app can delete an inactive user one hour early.
+ */
+export const LAST_SEEN_INTERVAL_MS = 60 * 60 * 1000;
+
 /** The app deletes a user without consent and game data after this inactive period. */
 export const INACTIVE_USER_DAYS = 30;
 

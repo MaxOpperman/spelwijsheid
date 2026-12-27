@@ -14,12 +14,14 @@ describe('isScannerPath', () => {
 		'/wp-content/plugins/example.php',
 		'/admin/phpinfo.php',
 		'/phpinfo',
+		'/%252eenv',
+		'/.env/%E0%A4%A',
 		'\\wp-content\\plugins\\example.php'
 	])('identifies scanner path %s', (pathname) => {
 		expect(isScannerPath(pathname)).toBe(true);
 	});
 
-	it.each(['/', '/about', '/api/consent', '/wordle', '/spelwijze-solver'])(
+	it.each(['/', '/about', '/api/consent', '/wordle', '/spelwijze-solver', '/%E0%A4%A'])(
 		'allows app path %s',
 		(pathname) => {
 			expect(isScannerPath(pathname)).toBe(false);

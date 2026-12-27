@@ -126,9 +126,7 @@ export function generateRandomChars(wordList: string[]): string[] {
 			const remainingConsonants = shuffledConsonants.filter(
 				(c) => !selectedConsonants.includes(c) && c !== 'j'
 			);
-			if (remainingConsonants.length > 0) {
-				selectedConsonants.push(remainingConsonants[0]);
-			}
+			selectedConsonants.push(remainingConsonants[0]);
 		}
 
 		selectedLetters.push(...selectedConsonants);
@@ -165,13 +163,9 @@ export function generateRandomChars(wordList: string[]): string[] {
 			const shuffledUnused = safeUnusedLetters.sort(() => 0.5 - Math.random());
 			const expandedSet = [...selectedLetters, ...shuffledUnused.slice(0, extraLetters)];
 
-			try {
-				const expandedWords = generateFilteredWords(wordList, expandedSet, false);
-				if (expandedWords.length >= 30 && expandedWords.length <= 60) {
-					return expandedSet;
-				}
-			} catch (error) {
-				console.log('Error generating words with letters', expandedSet, ':', error);
+			const expandedWords = generateFilteredWords(wordList, expandedSet, false);
+			if (expandedWords.length >= 30 && expandedWords.length <= 60) {
+				return expandedSet;
 			}
 		}
 	}

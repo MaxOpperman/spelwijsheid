@@ -63,10 +63,6 @@ async function readStreamedResponse(response: Response): Promise<string> {
 }
 
 export async function generatePuzzle(locale: Locale): Promise<{ word: string; clues: string[] }> {
-	if (locale !== Locale.NL_NL && locale !== Locale.EN_GB && locale !== Locale.EN_US) {
-		throw new Error('Invalid locale');
-	}
-
 	const apiUrl = env.OLLAMA_API_URL || 'http://localhost:11434';
 	const endpoint = apiUrl + '/api/chat';
 	const model = env.OLLAMA_MODEL || 'gpt-oss';
@@ -113,7 +109,7 @@ Output only one JSON object. Do not output Markdown, comments, or any other text
 Use exactly this format:
 {"word":"answer","clues":["clue 1","clue 2","clue 3","clue 4","clue 5 (hint)"]}`;
 
-	for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+	for (let attempt = 1; ; attempt += 1) {
 		console.info(
 			`[pinpoint] AI request started [attempt=${attempt}/${maxAttempts}, model=${model}, locale=${locale}, timeoutMs=${timeoutMs}]`
 		);
@@ -173,6 +169,4 @@ Use exactly this format:
 			console.info(`[pinpoint] Retrying AI request after invalid puzzle response`);
 		}
 	}
-
-	throw new Error('AI puzzle generation failed');
 }

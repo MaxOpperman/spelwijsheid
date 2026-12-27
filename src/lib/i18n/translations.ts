@@ -175,6 +175,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'wordle.playAgain': 'play again?',
 		'wordle.enter': 'enter',
 		'wordle.back': 'back',
+		'wordle.row': 'Row {n}',
+		'wordle.letterCorrect': 'correct',
+		'wordle.letterPresent': 'present',
+		'wordle.letterAbsent': 'absent',
+		'wordle.letterEmpty': 'empty',
 
 		// Wordle StatsPanel
 		'wordle.stats': 'Statistics',
@@ -470,6 +475,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'wordle.playAgain': 'play again?',
 		'wordle.enter': 'enter',
 		'wordle.back': 'back',
+		'wordle.row': 'Row {n}',
+		'wordle.letterCorrect': 'correct',
+		'wordle.letterPresent': 'present',
+		'wordle.letterAbsent': 'absent',
+		'wordle.letterEmpty': 'empty',
 
 		// Wordle StatsPanel
 		'wordle.stats': 'Statistics',
@@ -706,7 +716,6 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'about.nearbyDevicesDesc':
 			"Andere sessies op hetzelfde netwerk in de afgelopen 30 dagen. Dit kunnen familieleden, collega's of andere apparaten van jou zijn.",
 		'about.nearbyDevicesNone': 'Geen andere sessies gevonden op jouw netwerk.',
-		'about.nearbyDevicesSameIp': 'Zelfde netwerk',
 		'about.today': 'vandaag',
 		'about.yesterday': 'gisteren',
 		'about.daysAgo': 'dagen geleden',
@@ -767,6 +776,11 @@ export const translations: Record<Locale, Record<string, string>> = {
 		'wordle.playAgain': 'opnieuw spelen?',
 		'wordle.enter': 'enter',
 		'wordle.back': 'terug',
+		'wordle.row': 'Rij {n}',
+		'wordle.letterCorrect': 'correct',
+		'wordle.letterPresent': 'aanwezig',
+		'wordle.letterAbsent': 'afwezig',
+		'wordle.letterEmpty': 'leeg',
 
 		// Wordle StatsPanel
 		'wordle.stats': 'Statistieken',

@@ -16,7 +16,7 @@ vi.mock('$app/environment', () => ({ browser: false }));
 vi.mock('$app/paths', () => ({ base: '' }));
 
 const store = await import('../src/lib/server/user');
-const { setConsent } = await import('../src/lib/server/data-lifecycle');
+const { setConsent } = await import('../src/lib/server/consent');
 const consent = await import('../src/routes/api/consent/+server');
 const preferences = await import('../src/routes/api/preferences/+server');
 const session = await import('../src/routes/api/session/+server');

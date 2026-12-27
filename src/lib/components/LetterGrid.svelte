@@ -12,6 +12,8 @@
 </script>
 
 <script lang="ts">
+	import { t } from '$lib/i18n';
+
 	interface Props {
 		rows: LetterRow[];
 		wordLength: number;
@@ -23,7 +25,7 @@
 
 <div class="grid" class:bad-guess={badGuess} style="--word-length: {wordLength}">
 	{#each rows as { guess, answer, current }, index (index)}
-		<h2 class="visually-hidden">Rij {index + 1}</h2>
+		<h2 class="visually-hidden">{$t('wordle.row', { n: index + 1 })}</h2>
 		<div class="row" class:current>
 			{#each Array.from(Array(wordLength).keys()) as column (column)}
 				{@const value = guess[column] ?? ''}
@@ -35,13 +37,13 @@
 					{value}
 					<span class="visually-hidden">
 						{#if exact}
-							(correct)
+							({$t('wordle.letterCorrect')})
 						{:else if close}
-							(aanwezig)
+							({$t('wordle.letterPresent')})
 						{:else if missing}
-							(afwezig)
+							({$t('wordle.letterAbsent')})
 						{:else}
-							leeg
+							{$t('wordle.letterEmpty')}
 						{/if}
 					</span>
 					{#if current}

@@ -1,5 +1,5 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { setConsent } from '$lib/server/data-lifecycle';
+import { setConsent } from '$lib/server/consent';
 import { isRecord } from '$lib/server/games/validate';
 import { readJson } from '$lib/server/request-body';
 import { ensureUser } from '$lib/server/visitor';

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
+
 	interface Props {
 		guesses: string[];
 		/** The pattern of each submitted guess. See `LetterRow` in `LetterGrid.svelte`. */
@@ -15,8 +17,12 @@
 
 	let { guesses, answers, submittable, enterLabel, backLabel, keyAction, onkey }: Props = $props();
 
-	/** The text that assistive technology reads for the state of a letter */
-	const DESCRIPTIONS = { exact: 'correct', close: 'present', missing: 'absent' };
+	/** The translation that assistive technology reads for the state of a letter */
+	const DESCRIPTIONS = {
+		exact: 'wordle.letterCorrect',
+		close: 'wordle.letterPresent',
+		missing: 'wordle.letterAbsent'
+	};
 
 	/** The state of each letter that the player guessed */
 	const states = $derived.by(() => {
@@ -47,8 +53,10 @@
 
 		if (event.key === 'Enter' && !submittable) return;
 
-		document
-			.querySelector(`[data-key="${event.key}" i]`)
+		// Do not put the key in a selector: a key such as `"` makes the selector invalid.
+		const key = event.key.toLowerCase();
+		[...document.querySelectorAll<HTMLElement>('[data-key]')]
+			.find((button) => button.dataset.key === key)
 			?.dispatchEvent(new MouseEvent('click', { cancelable: true, bubbles: true }));
 	}
 </script>
@@ -79,7 +87,7 @@
 					data-key={letter}
 					class={state}
 					disabled={submittable}
-					aria-label="{letter} {state ? DESCRIPTIONS[state] : ''}"
+					aria-label="{letter} {state ? $t(DESCRIPTIONS[state]) : ''}"
 					formaction={keyAction}
 					name={keyAction && 'key'}
 					value={keyAction && letter}

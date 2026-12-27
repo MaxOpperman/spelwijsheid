@@ -2,7 +2,7 @@
 
 ## Status
 
-Partially complete. Updated: 2026-12-24. FR-005 and FR-009 are implemented. All fixed labels in the header have translations, and the Spelwijze logic is in its route. The check with a real screen reader and the fixed texts of the Wordle grid are open. See "Validation".
+Partially complete. Updated: 2026-12-24. FR-005 and FR-009 are implemented. All fixed labels in the header have translations, and the Spelwijze logic is in its route. The texts of the Wordle grid and keyboard have translations. Only the check with a real screen reader is open. See "Validation".
 
 ## Context
 
@@ -99,7 +99,7 @@ The component tests found these defects. All of them are corrected.
 - [x] **FR-005**: Use `Button` in the application, and remove `EmptyState`. See "Adoption Decisions" in `003-generic-components`.
 - [x] **FR-006**: Remove the hard-coded English default label `Progress` from `ProgressBar.svelte`. The caller must supply the label.
 - [x] **FR-006**: Translate the fixed English labels `Toggle dark mode` in `DarkModeToggle.svelte` and `Toggle menu` in `Header.svelte`. `test/components/shell-controls.spec.ts` checks all locales.
-- [ ] **FR-006**: Translate the fixed texts for screen readers in `LetterGrid` (Dutch) and `LetterKeyboard` (English). They came from the two Wordle routes. `008-server-structure-and-tests` does not permit a change of the user interface in that step.
+- [x] **FR-006**: Translate the fixed texts for screen readers in `LetterGrid` and `LetterKeyboard`, and the link to the Wordle instructions. `test/components/wordle-pages.spec.ts` checks the texts of each locale.
 - [x] **FR-009**: Add keyboard and focus tests for the menu, selector, toggle, and modal.
 - [ ] **FR-009**: Do a check with a real screen reader. The maintainer must do this.
 - [x] Move `GameState`, `GameView`, and `WelcomeScreen` out of the global components. FR-009 in `008-server-structure-and-tests` did this work.

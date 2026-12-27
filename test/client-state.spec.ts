@@ -1,7 +1,12 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
-vi.mock('$app/environment', () => ({ browser: true }));
+const { environment } = vi.hoisted(() => ({ environment: { browser: true } }));
+vi.mock('$app/environment', () => ({
+	get browser() {
+		return environment.browser;
+	}
+}));
 vi.mock('$app/paths', () => ({ base: '' }));
 
 /** The JSON requests that the app sent, in order. */
@@ -80,6 +85,16 @@ describe('consent state', () => {
 	});
 
 	it.each([
+		[true, 'dark'],
+		[false, 'light']
+	])('sends the theme of the operating system (dark: %s)', async (matches, colorScheme) => {
+		vi.stubGlobal('window', { matchMedia: () => ({ matches }) });
+		const { reportDevice } = await load();
+		await reportDevice();
+		expect(posts).toMatchObject([{ path: '/api/device', body: { colorScheme } }]);
+	});
+
+	it.each([
 		['refuses the request', async () => new Response('', { status: 500 })],
 		['is not available', async () => Promise.reject(new Error('offline'))]
 	])('restores the previous state if the server %s', async (_, response) => {
@@ -103,6 +118,32 @@ describe('consent state', () => {
 
 		expect(await first).toBe(false);
 		expect(get(consent)).toMatchObject({ decided: true, analytics: false });
+	});
+});
+
+describe('state on the server', () => {
+	beforeEach(() => {
+		environment.browser = false;
+		vi.stubGlobal('document', undefined);
+		vi.stubGlobal('window', undefined);
+	});
+
+	afterEach(() => {
+		environment.browser = true;
+	});
+
+	it('has the default theme, and writes nothing', async () => {
+		const { darkMode, toggleDarkMode } = await import('../src/lib/stores/darkMode');
+		expect(get(darkMode)).toBe(false);
+		toggleDarkMode();
+		expect(get(darkMode)).toBe(true);
+		expect(posts).toEqual([]);
+	});
+
+	it('sends no device data', async () => {
+		const { reportDevice } = await import('../src/lib/stores/consent');
+		await reportDevice();
+		expect(posts).toEqual([]);
 	});
 });
 
